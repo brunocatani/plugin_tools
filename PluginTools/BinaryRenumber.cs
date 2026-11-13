@@ -80,6 +80,18 @@ public static class BinaryRenumber
         }
     }
 
+    public static void SetLightFlag(string path)
+    {
+        using var fs = new FileStream(path, FileMode.Open, FileAccess.ReadWrite);
+        Span<byte> head = stackalloc byte[12];
+        fs.ReadExactly(head);
+        if (Encoding.ASCII.GetString(head[..4]) != "TES4")
+            throw new InvalidDataException($"{path} is not a plugin");
+        BinaryPrimitives.WriteUInt32LittleEndian(head[8..], BinaryPrimitives.ReadUInt32LittleEndian(head[8..]) | 0x200);
+        fs.Position = 8;
+        fs.Write(head[8..12]);
+    }
+
     // HEDR: float version, int32 record count, uint32 next object ID
     private static void SetNextObjectId(Span<byte> header, uint next)
     {

@@ -65,6 +65,13 @@ public static class Compactor
             return 3;
         if (checkOnly)
             return 0;
+        if (toMove.Count == 0)
+        {
+            // every ID already fits: only the header flag changes, the rest of the file stays byte-identical
+            BinaryRenumber.SetLightFlag(pluginPath);
+            Console.WriteLine("  done: IDs already in range, ESL flag set");
+            return 0;
+        }
 
         // new IDs: lowest free numbers in the range, skipping IDs kept by records already inside it
         var kept = own.Select(r => r.FormKey.ID).Where(id => id >= min && id <= LightMax).ToHashSet();
