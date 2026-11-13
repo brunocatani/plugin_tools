@@ -1,0 +1,23 @@
+# AGENTS.md - plugin_tools
+
+Command-line .NET tool for Fallout 4 / Fallout 4 VR plugins: ESL compaction (`compact`) and a merged leveled-list patch (`merge-leveled`). User-facing behaviour is in `README.md`.
+
+## Layout
+
+- `PluginTools/Program.cs`: argument handling.
+- `PluginTools/Mo2Profile.cs`: reads an MO2 instance (`ModOrganizer.ini`, the profile's `modlist.txt` and `plugins.txt`) and resolves each plugin to the file that wins in MO2's virtual Data folder.
+- `PluginTools/Compactor.cs`: compaction. Mutagen's `RemapLinks` rewrites reference fields; `BinaryRenumber.cs` renumbers record headers and parent-ID group labels and reports any old ID left in record data.
+- `PluginTools/LeveledMerge.cs`: the leveled-list merge.
+- `PluginTools/PluginHeader.cs`, `PluginTools/Ba2Reader.cs`: minimal readers for plugin headers and general BA2 archives.
+
+## Build
+
+`dotnet build PluginTools/PluginTools.csproj -c Release`. Mutagen is pinned to one version in the project file; `nuget.config` keeps restored packages in `.nuget/` (ignored).
+
+## Invariants
+
+- Do not use Mutagen's remove-and-duplicate (`ModCompaction`, `DuplicateIntoAsNewRecord`) to renumber records: it leaves placed references inside cells with their old IDs. Renumbering goes through `BinaryRenumber`.
+- Compaction keeps the master list exactly (content and order) and fails closed on anything outside plugin records that can hold form IDs.
+- Mutagen rewrites subrecords in its definition order. That is safe for the record types checked so far (race subgraph entries are closed by `SRAF`, so order inside an entry does not matter); a new record type with order-dependent subrecords must be checked before relying on it.
+- Deleted records are written without data, as the Creation Kit does.
+- The merged leveled-list patch never includes the plugin given by `--before` or anything after it.

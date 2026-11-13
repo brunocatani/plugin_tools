@@ -1,0 +1,41 @@
+using PluginTools;
+
+const string Usage = """
+    plugin_tools compact <plugin> [--mo2 <instance folder> [--profile <name>]] [--check]
+        Renumbers the plugin's new records into the light range, sets the ESL flag and fixes every
+        plugin in the MO2 profile's enabled mods that has it as a master. Works in place.
+        --check reports what would change and what blocks it, without writing.
+
+    plugin_tools merge-leveled --mo2 <instance folder> [--profile <name>] --before <plugin> --out <file.esp> [--trace <EditorID>]
+        Merges every leveled item and NPC list edited by two or more active plugins that load before
+        <plugin> into one ESL-flagged patch. Place the patch directly before <plugin>.
+        --trace prints every plugin's version of one list and the merged result.
+
+    Without --profile, the profile selected in ModOrganizer.ini is used.
+    """;
+
+if (args.Length == 0)
+{
+    Console.WriteLine(Usage);
+    return 1;
+}
+
+string? Option(string name)
+{
+    var i = Array.IndexOf(args, name);
+    return i >= 0 && i + 1 < args.Length ? args[i + 1] : null;
+}
+
+Mo2Profile? LoadMo2() => Option("--mo2") is { } root ? Mo2Profile.Load(root, Option("--profile")) : null;
+
+switch (args[0])
+{
+    case "compact" when args.Length >= 2:
+        return Compactor.Run(args[1], LoadMo2(), args.Contains("--check"));
+    case "merge-leveled" when Option("--mo2") != null && Option("--before") != null && Option("--out") != null:
+        LeveledMerge.Trace = Option("--trace");
+        return LeveledMerge.Run(LoadMo2()!, Option("--before")!, Option("--out")!);
+    default:
+        Console.WriteLine(Usage);
+        return 1;
+}
