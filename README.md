@@ -40,6 +40,21 @@ Each plugin's changes are taken relative to its own masters' versions of the lis
 
 Lists that would exceed 255 entries are reported and left to the last plugin. `--trace` prints every plugin's version of one list and the merged result.
 
+### merge-records
+
+```text
+plugin_tools merge-records --mo2 <instance folder> [--profile <name>] --before <plugin> --out <file.esp> --types <SIG,SIG,...>
+```
+
+Like `merge-leveled`, for records of the listed types: `SNDR`, `SOPM`, `KSSM`, `SNCT`, `ASPC`, `REVB`, `AECH`, `MUSC`, `MUST`, `EXPL`, `IPCT`, `IPDS`, `REGN`. Every record edited by two or more active plugins before `--before` is merged field by field into one ESL-flagged patch:
+
+- each plugin's version is compared with its parent, the latest earlier version from one of its own masters (else the defining plugin's);
+- a top-level field the plugin changed is taken from it, and later plugins win where several changed the same field;
+- lists of form links (music tracks, keyword-mapped sounds) merge additions and removals, so two plugins that each add tracks both keep them;
+- other lists are taken whole: sound-file lists are replacements, and conditions and ordered data depend on their order.
+
+Records whose merge equals the last plugin's version are left out. Rerun it after every change to the plugin list; a previous copy of the patch is ignored as input.
+
 ## Build
 
 Requires the .NET 9 SDK.

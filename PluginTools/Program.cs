@@ -11,6 +11,11 @@ const string Usage = """
         <plugin> into one ESL-flagged patch. Place the patch directly before <plugin>.
         --trace prints every plugin's version of one list and the merged result.
 
+    plugin_tools merge-records --mo2 <instance folder> [--profile <name>] --before <plugin> --out <file.esp> --types <SIG,SIG,...>
+        Merges records of the given types (for example SNDR,MUSC,EXPL) edited by two or more active
+        plugins that load before <plugin> into one ESL-flagged patch, field by field. Lists of form
+        links merge their additions and removals. Place the patch directly before <plugin>.
+
     Without --profile, the profile selected in ModOrganizer.ini is used.
     """;
 
@@ -35,6 +40,9 @@ switch (args[0])
     case "merge-leveled" when Option("--mo2") != null && Option("--before") != null && Option("--out") != null:
         LeveledMerge.Trace = Option("--trace");
         return LeveledMerge.Run(LoadMo2()!, Option("--before")!, Option("--out")!);
+    case "merge-records" when Option("--mo2") != null && Option("--before") != null && Option("--out") != null && Option("--types") != null:
+        return RecordMerge.Run(LoadMo2()!, Option("--before")!, Option("--out")!,
+            Option("--types")!.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
     default:
         Console.WriteLine(Usage);
         return 1;
