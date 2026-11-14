@@ -21,6 +21,11 @@ const string Usage = """
         weathers' sounds into exterior and quieter interior versions (a port of the DISASTER xEdit
         script). Place the patch directly before <plugin>.
 
+    plugin_tools strip-properties --mo2 <instance folder> [--profile <name>] --plugin <plugin> --properties <Name,...> --out <file.esp>
+        Overrides every quest of <plugin> whose scripts have one of the named properties, from the
+        quest's winning version, without those properties. Place the patch after the plugin and every
+        plugin that overrides those quests.
+
     Without --profile, the profile selected in ModOrganizer.ini is used.
     """;
 
@@ -50,6 +55,9 @@ switch (args[0])
             Option("--types")!.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
     case "disaster" when Option("--mo2") != null && Option("--before") != null && Option("--out") != null:
         return InteriorWeather.Run(LoadMo2()!, Option("--before")!, Option("--out")!);
+    case "strip-properties" when Option("--mo2") != null && Option("--plugin") != null && Option("--properties") != null && Option("--out") != null:
+        return ScriptProperties.Run(LoadMo2()!, Option("--plugin")!,
+            Option("--properties")!.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries), Option("--out")!);
     default:
         Console.WriteLine(Usage);
         return 1;

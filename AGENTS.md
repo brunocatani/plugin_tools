@@ -1,6 +1,6 @@
 # AGENTS.md - plugin_tools
 
-Command-line .NET tool for Fallout 4 / Fallout 4 VR plugins: ESL compaction (`compact`), a merged leveled-list patch (`merge-leveled`), a field-level merged patch for other record types (`merge-records`) and the interior weather patch (`disaster`). User-facing behaviour is in `README.md`.
+Command-line .NET tool for Fallout 4 / Fallout 4 VR plugins: ESL compaction (`compact`), a merged leveled-list patch (`merge-leveled`), a field-level merged patch for other record types (`merge-records`), the interior weather patch (`disaster`) and quest overrides without named script properties (`strip-properties`). User-facing behaviour is in `README.md`.
 
 ## Layout
 
@@ -9,6 +9,7 @@ Command-line .NET tool for Fallout 4 / Fallout 4 VR plugins: ESL compaction (`co
 - `PluginTools/Compactor.cs`: compaction. Mutagen's `RemapLinks` rewrites reference fields; `BinaryRenumber.cs` renumbers record headers and parent-ID group labels and reports any old ID left in record data.
 - `PluginTools/LeveledMerge.cs`: the leveled-list merge.
 - `PluginTools/InteriorWeather.cs`: the DISASTER port (`disaster`). Reads winning cells, door references and regions through Mutagen's link cache; overrides go through mod contexts so exterior cells land in their worldspace.
+- `PluginTools/ScriptProperties.cs`: `strip-properties`, quest overrides without named script properties.
 - `PluginTools/RecordMerge.cs`: the field-level merge. Fields are the record class's public read-write properties, found by reflection; the supported types are a fixed signature table.
 - `PluginTools/PluginHeader.cs`, `PluginTools/Ba2Reader.cs`: minimal readers for plugin headers and general BA2 archives.
 
@@ -20,7 +21,7 @@ Command-line .NET tool for Fallout 4 / Fallout 4 VR plugins: ESL compaction (`co
 
 - Do not use Mutagen's remove-and-duplicate (`ModCompaction`, `DuplicateIntoAsNewRecord`) to renumber records: it leaves placed references inside cells with their old IDs. Renumbering goes through `BinaryRenumber`.
 - Compaction keeps the master list exactly (content and order) and fails closed on anything outside plugin records that can hold form IDs.
-- Mutagen rewrites subrecords in its definition order. That is safe for the record types checked so far (race subgraph entries are closed by `SRAF`, so order inside an entry does not matter); a new record type with order-dependent subrecords must be checked before relying on it.
+- Mutagen rewrites subrecords in its definition order. That is safe for the record types checked so far (race subgraph entries are closed by `SRAF`, so order inside an entry does not matter; quests written by `strip-properties` from Munitions keep every subrecord but VMAD byte for byte and in order); a new record type with order-dependent subrecords must be checked before relying on it.
 - Deleted records are written without data, as the Creation Kit does.
 - The merged patches never include the plugin given by `--before` or anything after it.
 - `disaster` must reproduce the published DISASTER.esp on the base game and DLC (same weather, image space, sound and sound category records); check that after changing it.

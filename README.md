@@ -69,6 +69,14 @@ A port of DISASTER (Dynamic Interior Skies And Sounds Tied to Exterior Regions, 
 
 It needs regions that carry weather lists. Weather overhauls that empty region weather lists (NAC X does) leave most interiors without a region to match, and DISASTER's rule then removes the interiors' own regions. The output reports how many interiors found no exterior weather region; check it before installing the patch. On the base game and DLC it produces the same records as the published DISASTER.esp.
 
+### strip-properties
+
+```text
+plugin_tools strip-properties --mo2 <instance folder> [--profile <name>] --plugin <plugin> --properties <Name,...> --out <file.esp>
+```
+
+Writes one ESL-flagged patch that overrides every quest of `--plugin` whose scripts have one of the named properties, without those properties. Each quest is copied from its winning version in the profile, so other plugins' changes to it are kept; load the patch after all of them. A script that checks an unset object property skips what it would do with it, so this turns off single targets of an injection script: Munitions' ammo injection quests stop adding to `LLI_Vendor_Ammo_WeaponStore` with `--properties LLI_Vendor_Ammo_WeaponStore`.
+
 ## Build
 
 Requires the .NET 9 SDK.
