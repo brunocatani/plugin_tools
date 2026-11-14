@@ -72,11 +72,12 @@ public static class WeaponDistribution
             return 2;
         }
         var names = mo2.LoadOrder.Take(stop + 1).Where(p => !p.Equals(outName, StringComparison.OrdinalIgnoreCase)).ToList();
+        // a plugin still marked active whose mod is off: the game cannot load it, so it is no input
         var missing = names.Where(n => mo2.Resolve(n) == null).ToList();
         if (missing.Count > 0)
         {
-            Console.WriteLine("active plugins not found in any enabled mod or the game Data folder: " + string.Join(", ", missing));
-            return 2;
+            Console.WriteLine("left out, active in plugins.txt but in no enabled mod: " + string.Join(", ", missing));
+            names = names.Except(missing).ToList();
         }
 
         var mods = new List<IFallout4ModDisposableGetter>();
