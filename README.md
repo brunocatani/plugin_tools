@@ -77,6 +77,23 @@ plugin_tools strip-properties --mo2 <instance folder> [--profile <name>] --plugi
 
 Writes one ESL-flagged patch that overrides every quest of `--plugin` whose scripts have one of the named properties, without those properties. Each quest is copied from its winning version in the profile, so other plugins' changes to it are kept; load the patch after all of them. A script that checks an unset object property skips what it would do with it, so this turns off single targets of an injection script: Munitions' ammo injection quests stop adding to `LLI_Vendor_Ammo_WeaponStore` with `--properties LLI_Vendor_Ammo_WeaponStore`.
 
+### distribute-weapons
+
+```text
+plugin_tools distribute-weapons --mo2 <instance folder> [--profile <name>] --after <plugin> --rules <rules.json> --out <file.esp> --report <file.txt>
+```
+
+Replaces the distribution of every weapon mod that loads up to `--after` with one generated distribution. A gun is a playable, new weapon record with a round and the Ballistic, Laser or Plasma weapon type keyword. A mod that groups its guns in its own leveled lists joins through those lists.
+
+- **Anchors.** Each gun is matched to the vanilla gun list it resembles (`LL_10mm`, `LL_AssaultRifle`, ...) by weapon type keywords, fire mode, bolt action and round. The round comes from the Flying BRICKS patch files when one names the gun, since many records carry a placeholder round.
+- **Pools.** Inside each anchor's pool the weaker half of the guns by damage roll from level 1, the next 30% from level 10 and the strongest 20% from level 20. A mod with more than four guns in a pool gets its own sublist, held about sqrt(n) times.
+- **Anchor lists.** The anchor holds the pool once per vanilla entry at that entry's level, so mod guns and the vanilla gun are an even pick at every level, wherever the game sends that vanilla gun.
+- **Broken guns.** Damn Apocalypse's broken-gun entries are removed from the anchors and from the other lists the rules name.
+- **Other mods' list entries.** Base game lists other than the anchors lose the entries that put pooled guns in directly.
+- **Injector scripts.** A script on one of those mods' quests or quest aliases is removed when its properties name a pooled gun (or a list or form list holding one) and a base game leveled list. A quest that injects from its stage fragment, and has no aliases or objectives, stops starting with the game, and its fragment loses its properties.
+
+A plugin holds at most 254 masters, so the pools and the quest overrides are split into numbered `_Pools` and `_InjectorsOff` plugins next to `--out`. Load them right after `--after`: the pools first, then the quest plugins, then `--out`. The rules file names the skipped plugins and editor-ID patterns, the round patterns, the anchors, the lists with broken guns, the Flying BRICKS patch folder and per-gun or per-plugin overrides. The report lists each gun's anchor, level, damage and round, every list changed and every script removed.
+
 ## Build
 
 Requires the .NET 9 SDK.

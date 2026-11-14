@@ -26,6 +26,11 @@ const string Usage = """
         quest's winning version, without those properties. Place the patch after the plugin and every
         plugin that overrides those quests.
 
+    plugin_tools distribute-weapons --mo2 <instance folder> [--profile <name>] --after <plugin> --rules <rules.json> --out <file.esp> --report <file.txt>
+        Replaces every weapon mod's own distribution: mod guns join pools anchored to the vanilla gun lists
+        they resemble, Damn Apocalypse's broken guns are removed, mod guns other plugins put into base game
+        lists are taken out and the mods' injector quests are turned off. Place the patch after <plugin>.
+
     Without --profile, the profile selected in ModOrganizer.ini is used.
     """;
 
@@ -58,6 +63,8 @@ switch (args[0])
     case "strip-properties" when Option("--mo2") != null && Option("--plugin") != null && Option("--properties") != null && Option("--out") != null:
         return ScriptProperties.Run(LoadMo2()!, Option("--plugin")!,
             Option("--properties")!.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries), Option("--out")!);
+    case "distribute-weapons" when Option("--mo2") != null && Option("--after") != null && Option("--rules") != null && Option("--out") != null && Option("--report") != null:
+        return WeaponDistribution.Run(LoadMo2()!, Option("--after")!, Option("--rules")!, Option("--out")!, Option("--report")!);
     default:
         Console.WriteLine(Usage);
         return 1;
