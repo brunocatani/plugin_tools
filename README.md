@@ -55,6 +55,20 @@ Like `merge-leveled`, for records of the listed types: `SNDR`, `SOPM`, `KSSM`, `
 
 Records whose merge equals the last plugin's version are left out. Rerun it after every change to the plugin list; a previous copy of the patch is ignored as input.
 
+### disaster
+
+```text
+plugin_tools disaster --mo2 <instance folder> [--profile <name>] --before <plugin> --out <file.esp>
+```
+
+A port of DISASTER (Dynamic Interior Skies And Sounds Tied to Exterior Regions, an xEdit script by DoubleYou, Nexus 102278), generated against the profile's load order up to `--before`:
+
+- every exterior door with a teleport votes for its interior with the weather region of the exterior cell it stands in (the cell's regions, else the worldspace's persistent cell, else the parent worldspace's); the interior gets the most-voted region as its sky and weather region and the Show Sky flag, with its image space's sky scale capped at 1. Interiors with Use Sky Lighting are skipped, as weather with precipitation would rain inside them;
+- FXlight regions are removed from exterior cells (Diamond City excepted);
+- each sound of the assigned regions' weathers is split into an exterior sound and an interior copy that is 5 dB quieter, uses reverb, belongs to a new Interior Weather sound category and is silent in caves, vaults, subways, the Institute and nautical interiors.
+
+It needs regions that carry weather lists. Weather overhauls that empty region weather lists (NAC X does) leave most interiors without a region to match, and DISASTER's rule then removes the interiors' own regions. The output reports how many interiors found no exterior weather region; check it before installing the patch. On the base game and DLC it produces the same records as the published DISASTER.esp.
+
 ## Build
 
 Requires the .NET 9 SDK.

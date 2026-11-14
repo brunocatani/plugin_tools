@@ -16,6 +16,11 @@ const string Usage = """
         plugins that load before <plugin> into one ESL-flagged patch, field by field. Lists of form
         links merge their additions and removals. Place the patch directly before <plugin>.
 
+    plugin_tools disaster --mo2 <instance folder> [--profile <name>] --before <plugin> --out <file.esp>
+        Ties interiors to the weather region of the exterior they are entered from and splits those
+        weathers' sounds into exterior and quieter interior versions (a port of the DISASTER xEdit
+        script). Place the patch directly before <plugin>.
+
     Without --profile, the profile selected in ModOrganizer.ini is used.
     """;
 
@@ -43,6 +48,8 @@ switch (args[0])
     case "merge-records" when Option("--mo2") != null && Option("--before") != null && Option("--out") != null && Option("--types") != null:
         return RecordMerge.Run(LoadMo2()!, Option("--before")!, Option("--out")!,
             Option("--types")!.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+    case "disaster" when Option("--mo2") != null && Option("--before") != null && Option("--out") != null:
+        return InteriorWeather.Run(LoadMo2()!, Option("--before")!, Option("--out")!);
     default:
         Console.WriteLine(Usage);
         return 1;
