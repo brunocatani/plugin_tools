@@ -1,6 +1,6 @@
 # AGENTS.md - plugin_tools
 
-Command-line .NET tool for Fallout 4 / Fallout 4 VR plugins: ESL compaction (`compact`), a merged leveled-list patch (`merge-leveled`), a field-level merged patch for other record types (`merge-records`), the interior weather patch (`disaster`) quest overrides without named script properties (`strip-properties`) and a generated weapon distribution (`distribute-weapons`). User-facing behaviour is in `README.md`.
+Command-line .NET tool for Fallout 4 / Fallout 4 VR plugins: ESL compaction (`compact`), a merged leveled-list patch (`merge-leveled`), a field-level merged patch for other record types (`merge-records`), the interior weather patch (`disaster`) quest overrides without named script properties (`strip-properties`), a generated weapon distribution (`distribute-weapons`) and placed records as they would be without one plugin (`drop-plugin`). User-facing behaviour is in `README.md`.
 
 ## Layout
 
@@ -11,6 +11,7 @@ Command-line .NET tool for Fallout 4 / Fallout 4 VR plugins: ESL compaction (`co
 - `PluginTools/InteriorWeather.cs`: the DISASTER port (`disaster`). Reads winning cells, door references and regions through Mutagen's link cache; overrides go through mod contexts so exterior cells land in their worldspace.
 - `PluginTools/ScriptProperties.cs`: `strip-properties`, quest overrides without named script properties.
 - `PluginTools/WeaponDistribution.cs`: `distribute-weapons`, gun pools on the vanilla gun lists and injector-script removal.
+- `PluginTools/DropPlugin.cs`: `drop-plugin`. Resolves records by placed type (objects, then actors): resolving by `IMajorRecord` makes Mutagen read every record type of every plugin, and some plugins' navmesh info maps fail to parse.
 - `PluginTools/RecordMerge.cs`: the field-level merge. Fields are the record class's public read-write properties, found by reflection; the supported types are a fixed signature table.
 - `PluginTools/PluginHeader.cs`, `PluginTools/Ba2Reader.cs`: minimal readers for plugin headers and general BA2 archives.
 

@@ -94,6 +94,24 @@ Replaces the distribution of every weapon mod that loads up to `--after` with on
 
 A plugin holds at most 254 masters, so the pools and the quest overrides are split into numbered `_Pools` and `_InjectorsOff` plugins next to `--out`. Load them right after `--after`: the pools first, then the quest plugins, then `--out`. The rules file names the skipped plugins and editor-ID patterns, the round patterns, the anchors, the lists with broken guns, the Flying BRICKS patch folder and per-gun or per-plugin overrides. The report lists each gun's anchor, level, damage and round, every list changed and every script removed.
 
+### drop-plugin
+
+```text
+plugin_tools drop-plugin --mo2 <instance folder> [--profile <name>] --entries <entries.json> --out <file.esp>
+```
+
+Writes listed placed objects and actors as they would be without one plugin. Used to give an area to one of two mods that both rework it. Each entry names a record and the plugin to drop:
+
+```json
+[{"form": "035D09:Fallout4.esm", "drop": "Hunkered Down.esp"}]
+```
+
+- A record the dropped plugin adds is disabled: initially disabled, enable parent the player, moved below the world.
+- A record the dropped plugin overrides and currently wins gets the version of the latest other plugin that has it, another mod's edit or else the base game's.
+- A record a later plugin wins is left out.
+
+The cells and worldspaces holding the records are copied from their winning versions, so the patch changes nothing else. The patch is ESL-flagged; load it after both mods. Rerun it after the load order changes.
+
 ## Build
 
 Requires the .NET 9 SDK.
