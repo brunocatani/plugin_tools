@@ -1,10 +1,11 @@
 using PluginTools;
 
 const string Usage = """
-    plugin_tools compact <plugin> [--mo2 <instance folder> [--profile <name>]] [--check]
+    plugin_tools compact <plugin> [--mo2 <instance folder> [--profile <name>]] [--check] [--map <file>]
         Renumbers the plugin's new records into the light range, sets the ESL flag and fixes every
         plugin in the MO2 profile's enabled mods that has it as a master. Works in place.
         --check reports what would change and what blocks it, without writing.
+        --map writes the old and new local IDs of each renumbered record, one pair per line.
 
     plugin_tools merge-leveled --mo2 <instance folder> [--profile <name>] --before <plugin> --out <file.esp> [--trace <EditorID>]
         Merges every leveled item and NPC list edited by two or more active plugins that load before
@@ -56,7 +57,7 @@ Mo2Profile? LoadMo2() => Option("--mo2") is { } root ? Mo2Profile.Load(root, Opt
 switch (args[0])
 {
     case "compact" when args.Length >= 2:
-        return Compactor.Run(args[1], LoadMo2(), args.Contains("--check"));
+        return Compactor.Run(args[1], LoadMo2(), args.Contains("--check"), Option("--map"));
     case "merge-leveled" when Option("--mo2") != null && Option("--before") != null && Option("--out") != null:
         LeveledMerge.Trace = Option("--trace");
         return LeveledMerge.Run(LoadMo2()!, Option("--before")!, Option("--out")!);

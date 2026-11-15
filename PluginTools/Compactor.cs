@@ -31,7 +31,7 @@ public static class Compactor
 
     private static readonly string[] ConfigExtensions = { ".ini", ".json", ".toml", ".txt", ".yaml", ".yml", ".xml", ".csv" };
 
-    public static int Run(string pluginPath, Mo2Profile? mo2, bool checkOnly)
+    public static int Run(string pluginPath, Mo2Profile? mo2, bool checkOnly, string? mapPath = null)
     {
         pluginPath = Path.GetFullPath(pluginPath);
         var name = Path.GetFileName(pluginPath);
@@ -115,7 +115,12 @@ public static class Compactor
         }
 
         var verified = Verify(pluginPath, dependents, mapping, own.Count, min);
-        return verified && leftovers.Count == 0 ? 0 : 4;
+        var ok = verified && leftovers.Count == 0;
+        // the old -> new local IDs, for files outside plugins that name the plugin's forms by ID (patch files,
+        // RobCo Patcher lines) and are rewritten by the caller
+        if (ok && mapPath != null)
+            File.WriteAllLines(mapPath, mapping.OrderBy(kv => kv.Key.ID).Select(kv => $"{kv.Key.ID:X6} {kv.Value.ID:X6}"));
+        return ok ? 0 : 4;
     }
 
     private static void Write(Fallout4Mod mod, string path, bool lowerRange)

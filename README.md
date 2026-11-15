@@ -7,7 +7,7 @@ Command-line tools for Fallout 4 and Fallout 4 VR plugins, built on [Mutagen](ht
 ### compact
 
 ```text
-plugin_tools compact <plugin> [--mo2 <instance folder> [--profile <name>]] [--check]
+plugin_tools compact <plugin> [--mo2 <instance folder> [--profile <name>]] [--check] [--map <file>]
 ```
 
 Turns a full plugin into a light (ESL-flagged) one in place:
@@ -16,6 +16,8 @@ Turns a full plugin into a light (ESL-flagged) one in place:
 - rewrites every reference to them, inside the plugin and in every plugin of the profile's enabled mods that has it as a master;
 - renames loose FaceGen files named after renumbered NPCs;
 - sets the ESL flag and re-reads the result to verify it.
+
+`--map` writes each renumbered record's old and new local ID (`000F99 000800`, one pair per line) after a verified run, so files that name the plugin's forms by ID elsewhere, such as Flying BRICKS patch files or RobCo Patcher lines, can be rewritten. No file is written when no ID changed.
 
 The run stops before writing anything when something outside the plugin may hold the old IDs: a compiled script or config file that names the plugin (scripts can call `GetFormFromFile` with a fixed ID), FaceGen packed in a BA2, or a localized plugin. `--check` prints the plan and the blockers without writing.
 
