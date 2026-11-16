@@ -52,6 +52,8 @@ public static class WeaponDistribution
         public string BrokenListEditorIds { get; set; } = "";
         public string FlyingBricksPatches { get; set; } = "";
         public Dictionary<string, string> Overrides { get; set; } = new();
+        // Converted games (Fallout 3 and New Vegas in Fallout 4) whose own worlds get every gun too; see Run.
+        public List<string> WorldPlugins { get; set; } = new();
     }
 
     private sealed class BrokenSection
@@ -94,6 +96,15 @@ public static class WeaponDistribution
             var skipPlugins = rules.SkipPlugins.Select(n => ModKey.FromFileName(n)).ToHashSet();
             var skipEdid = new Regex(rules.SkipEditorIds);
             var lists = loadOrder.PriorityOrder.LeveledItem().WinningOverrides().ToDictionary(l => l.FormKey);
+            // A world plugin is a converted game with its own worlds and leveled lists. Its guns join the pools like a
+            // mod's, but only the ones its own lists hand out (its uniques, followers' copies and turrets are placed
+            // or scripted), and each joins as a single gun, never through a list of its own: its lists get the anchor
+            // lists added below, so a pool holding one of them would make a leveled list cycle. Its quests are the
+            // game's story and keep their scripts.
+            var worldPlugins = rules.WorldPlugins.Select(n => ModKey.FromFileName(n)).Where(k => mods.Any(m => m.ModKey == k)).ToHashSet();
+            var worldListed = lists.Values.Where(l => worldPlugins.Contains(l.FormKey.ModKey))
+                .SelectMany(l => (l.Entries ?? Array.Empty<ILeveledItemEntryGetter>()).Select(e => e.Data?.Reference.FormKey ?? FormKey.Null))
+                .ToHashSet();
 
             // 1. guns of the mods we distribute
             var guns = new Dictionary<FormKey, IWeaponGetter>();
@@ -104,6 +115,8 @@ public static class WeaponDistribution
                     if (weapon.FormKey.ModKey != mod.ModKey || !cache.TryResolve<IWeaponGetter>(weapon.FormKey, out var w))
                         continue;
                     if ((w.MajorRecordFlagsRaw & 0x4) != 0 || w.Flags.HasFlag(Weapon.Flag.NotPlayable) || w.Ammo.IsNull || skipEdid.IsMatch(w.EditorID ?? ""))
+                        continue;
+                    if (worldPlugins.Contains(mod.ModKey) && !worldListed.Contains(w.FormKey))
                         continue;
                     var kws = w.Keywords?.Select(k => k.FormKey).ToHashSet() ?? new HashSet<FormKey>();
                     if (kws.Contains(KwBallistic) || kws.Contains(KwLaser) || kws.Contains(KwPlasma))
@@ -132,7 +145,7 @@ public static class WeaponDistribution
             var units = new List<Unit>();
             foreach (var group in guns.Values.GroupBy(g => g.FormKey.ModKey))
             {
-                var own = lists.Values.Where(l => l.FormKey.ModKey == group.Key)
+                var own = lists.Values.Where(l => l.FormKey.ModKey == group.Key && !worldPlugins.Contains(group.Key))
                     .Select(l => (List: l, Guns: GunsIn(l.FormKey, new HashSet<FormKey>())))
                     .Where(x => x.Guns.Count > 0 && x.Guns.All(g => g.ModKey == group.Key) && !skipEdid.IsMatch(x.List.EditorID ?? ""))
                     .ToList();
@@ -255,6 +268,27 @@ public static class WeaponDistribution
                 copy.Entries = kept.ToExtendedList();
                 report.Add($"ANCHOR {anchor}: {removedBroken} broken entries removed, pool of {members.Count}");
             }
+            // World plugins' own lists: next to each pooled gun they hand out, the anchor list of that gun at the same
+            // level and count, so the base game's guns and every pool reach the converted worlds as an even pick with
+            // the original gun.
+            var anchorOf = pools.SelectMany(kv => kv.Value.Select(m => (m.Unit.Form, Anchor: kv.Key))).ToDictionary(x => x.Form, x => anchors[x.Anchor]);
+            foreach (var l in lists.Values.Where(l => worldPlugins.Contains(l.FormKey.ModKey)))
+            {
+                var entries = l.Entries ?? Array.Empty<ILeveledItemEntryGetter>();
+                var added = entries.Where(e => anchorOf.ContainsKey(e.Data?.Reference.FormKey ?? FormKey.Null)).ToList();
+                if (added.Count == 0)
+                    continue;
+                var room = MaxListEntries - entries.Count;
+                if (room < added.Count)
+                    report.Add($"WORLD  {l.EditorID}: room for {Math.Max(room, 0)} of {added.Count} anchor entries");
+                if (room <= 0)
+                    continue;
+                var copy = patch.LeveledItems.GetOrAddAsOverride(l);
+                foreach (var e in added.Take(room))
+                    copy.Entries!.Add(Entry(anchorOf[e.Data!.Reference.FormKey], e.Data.Level, e.Data.Count));
+                report.Add($"WORLD  {l.EditorID}: {Math.Min(room, added.Count)} anchor entries added");
+            }
+
             foreach (var key in rules.BrokenAnchors.Lists.Select(s => FormKey.Factory(s)))
             {
                 if (!lists.TryGetValue(key, out var winner))
@@ -289,7 +323,7 @@ public static class WeaponDistribution
             }
 
             // 5. injector quests of the mods we distribute, chunked like the pools
-            var gunPlugins = pooled.Select(u => u.Plugin).ToHashSet();
+            var gunPlugins = pooled.Select(u => u.Plugin).Where(p => !worldPlugins.Contains(p)).ToHashSet();
             var formLists = loadOrder.PriorityOrder.FormList().WinningOverrides().ToDictionary(f => f.FormKey);
             var questChunks = Chunk(gunPlugins, mods);
             var questMods = questChunks.Select((_, i) => new Fallout4Mod(ModKey.FromFileName($"{stem}_InjectorsOff{i + 1}.esp"), Fallout4Release.Fallout4) { IsSmallMaster = true }).ToList();
@@ -388,9 +422,9 @@ public static class WeaponDistribution
         return chunks;
     }
 
-    private static LeveledItemEntry Entry(FormKey item, short level) => new()
+    private static LeveledItemEntry Entry(FormKey item, short level, short count = 1) => new()
     {
-        Data = new LeveledItemEntryData { Level = level, Count = 1, Reference = new FormLink<IItemGetter>(item) },
+        Data = new LeveledItemEntryData { Level = level, Count = count, Reference = new FormLink<IItemGetter>(item) },
     };
 
     // The round each [[weapon]] row of the Flying BRICKS patch files gives a gun: the round's editor ID and name for
