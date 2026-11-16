@@ -31,7 +31,7 @@ public static class Compactor
 
     private static readonly string[] ConfigExtensions = { ".ini", ".json", ".toml", ".txt", ".yaml", ".yml", ".xml", ".csv" };
 
-    public static int Run(string pluginPath, Mo2Profile? mo2, bool checkOnly, string? mapPath = null)
+    public static int Run(string pluginPath, IReadOnlyList<Mo2Profile> profiles, bool checkOnly, string? mapPath = null)
     {
         pluginPath = Path.GetFullPath(pluginPath);
         var name = Path.GetFileName(pluginPath);
@@ -54,10 +54,12 @@ public static class Compactor
             return 0;
         }
 
-        var dependents = mo2 == null ? new List<string>() : FindDependents(mo2, pluginPath, name);
+        // profiles sharing mod folders: a dependent enabled in any of them is fixed once
+        var dependents = profiles.SelectMany(p => FindDependents(p, pluginPath, name))
+            .DistinctBy(Path.GetFullPath, StringComparer.OrdinalIgnoreCase).ToList();
         var blockers = FindBlockers(mod, name, modDir, out var faceGen);
         Console.WriteLine($"  records to renumber: {toMove.Count}; range {min:X3}-{LightMax:X3}{(extended ? " (needs Daytripper4 ExtendedFormRange)" : "")}");
-        Console.WriteLine($"  dependents: {(dependents.Count == 0 ? "none" : string.Join(", ", dependents))}{(mo2 == null ? " (no MO2 profile given, not searched)" : "")}");
+        Console.WriteLine($"  dependents: {(dependents.Count == 0 ? "none" : string.Join(", ", dependents))}{(profiles.Count == 0 ? " (no MO2 profile given, not searched)" : "")}");
         Console.WriteLine($"  loose FaceGen files to rename: {faceGen.Count}");
         foreach (var b in blockers)
             Console.WriteLine($"  BLOCKER: {b}");

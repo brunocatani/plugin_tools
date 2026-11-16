@@ -1,9 +1,11 @@
 using PluginTools;
 
 const string Usage = """
-    plugin_tools compact <plugin> [--mo2 <instance folder> [--profile <name>]] [--check] [--map <file>]
+    plugin_tools compact <plugin> [--mo2 <instance folder> [--profile <name> ...]] [--check] [--map <file>]
         Renumbers the plugin's new records into the light range, sets the ESL flag and fixes every
         plugin in the MO2 profile's enabled mods that has it as a master. Works in place.
+        --profile may be given several times: dependents are then fixed in the enabled mods of every
+        named profile (profiles sharing mod folders, where each loads this same plugin file).
         --check reports what would change and what blocks it, without writing.
         --map writes the old and new local IDs of each renumbered record, one pair per line.
 
@@ -54,10 +56,22 @@ string? Option(string name)
 
 Mo2Profile? LoadMo2() => Option("--mo2") is { } root ? Mo2Profile.Load(root, Option("--profile")) : null;
 
+// every --profile value, or the selected profile when none is given; empty without --mo2
+List<Mo2Profile> LoadMo2Profiles()
+{
+    if (Option("--mo2") is not { } root)
+        return new List<Mo2Profile>();
+    var names = args.Select((a, i) => (a, i)).Where(x => x.a == "--profile" && x.i + 1 < args.Length)
+        .Select(x => args[x.i + 1]).ToList();
+    return names.Count == 0
+        ? new List<Mo2Profile> { Mo2Profile.Load(root, null) }
+        : names.Select(n => Mo2Profile.Load(root, n)).ToList();
+}
+
 switch (args[0])
 {
     case "compact" when args.Length >= 2:
-        return Compactor.Run(args[1], LoadMo2(), args.Contains("--check"), Option("--map"));
+        return Compactor.Run(args[1], LoadMo2Profiles(), args.Contains("--check"), Option("--map"));
     case "merge-leveled" when Option("--mo2") != null && Option("--before") != null && Option("--out") != null:
         LeveledMerge.Trace = Option("--trace");
         return LeveledMerge.Run(LoadMo2()!, Option("--before")!, Option("--out")!);

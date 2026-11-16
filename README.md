@@ -7,13 +7,13 @@ Command-line tools for Fallout 4 and Fallout 4 VR plugins, built on [Mutagen](ht
 ### compact
 
 ```text
-plugin_tools compact <plugin> [--mo2 <instance folder> [--profile <name>]] [--check] [--map <file>]
+plugin_tools compact <plugin> [--mo2 <instance folder> [--profile <name> ...]] [--check] [--map <file>]
 ```
 
 Turns a full plugin into a light (ESL-flagged) one in place:
 
 - renumbers the plugin's new records into the light range: 0x800-0xFFF when they fit (2048 records), otherwise 0x001-0xFFF;
-- rewrites every reference to them, inside the plugin and in every plugin of the profile's enabled mods that has it as a master;
+- rewrites every reference to them, inside the plugin and in every plugin of the profile's enabled mods that has it as a master. With `--profile` given several times (profiles of one instance sharing mod folders), dependents enabled in any of those profiles are rewritten; name only profiles that load this same plugin file;
 - renames loose FaceGen files named after renumbered NPCs;
 - sets the ESL flag and re-reads the result to verify it.
 
