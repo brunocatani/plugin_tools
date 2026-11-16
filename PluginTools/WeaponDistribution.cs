@@ -343,11 +343,15 @@ public static class WeaponDistribution
                 }
             }
 
+            // 6. random parts for every distributed mod gun
+            var randomMods = RandomAttachments.Build(distributed.Where(guns.ContainsKey).Select(f => guns[f]).ToList(), cache, mods,
+                loadOrder.PriorityOrder.ConstructibleObject().WinningOverrides(), stem, report);
+
             // pools first: the main patch has them as masters; every output loads after the inputs, pools before the main patch
             Directory.CreateDirectory(dir);
             var ordering = mods.Select(m => m.ModKey).Concat(poolMods.Select(m => m.ModKey)).ToList();
             var outputs = new List<string>();
-            foreach (var mod in poolMods.Concat(questMods).Where(m => m.EnumerateMajorRecords().Any()))
+            foreach (var mod in poolMods.Concat(questMods).Concat(randomMods).Where(m => m.EnumerateMajorRecords().Any()))
             {
                 var path = Path.Combine(dir, mod.ModKey.FileName);
                 mod.WriteToBinary(path, new BinaryWriteParameters { MastersListOrdering = new MastersListOrderingByLoadOrder(ordering) });
@@ -357,7 +361,7 @@ public static class WeaponDistribution
             outputs.Add($"{outName} ({patch.EnumerateMajorRecords().Count()} records, {PluginHeader.Masters(outPath).Count} masters)");
             File.WriteAllLines(reportPath, report);
             Console.WriteLine($"guns {guns.Count}, units {units.Count}, pooled {pools.Values.Sum(p => p.Count)} under {pools.Count} anchors, "
-                              + $"injector quests {questMods.Sum(m => m.Quests.Count)}; report {reportPath}");
+                              + $"injector quests {questMods.Sum(m => m.Quests.Count)}, random-part guns {randomMods.Sum(m => m.Weapons.Count)}; report {reportPath}");
             foreach (var o in outputs)
                 Console.WriteLine($"  written {o}");
             return 0;
