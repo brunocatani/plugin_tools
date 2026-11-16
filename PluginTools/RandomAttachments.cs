@@ -22,6 +22,7 @@ internal static class RandomAttachments
     private const int MasterLimit = 230;
     // new light plugin records run from 0x800 to 0xFFF
     private const int MaxNewRecords = 2000;
+    private const int ModCollectionFlag = 0x80;
     private static readonly Regex Legendary = new("(?i)legendary");
     // A look (paint, material, skin, decals) is a named variant's identity: those slots only mix the looks the gun's own
     // templates already use, never every craftable finish.
@@ -122,8 +123,14 @@ internal static class RandomAttachments
                 var n = 0;
                 foreach (var (key, (attachPoint, choices)) in plan.Collections)
                 {
+                    // The Mod Collection record flag (0x80) is what makes the engine keep the part it picked when the
+                    // gun is loaded from a save. Without it a spawned gun looks right, but every load drops the picked
+                    // part and everything attached to it, leaving an invisible gun with the base name. Written raw:
+                    // Mutagen 0.53.1's MajorFlag.ModCollection is 0x40, while the Creation Kit's collections (vanilla
+                    // randomizer, weapon mods' own modcol records) carry 0x80.
                     var collection = new WeaponModification(output.GetNextFormKey(), Fallout4Release.Fallout4)
                     {
+                        MajorRecordFlagsRaw = ModCollectionFlag,
                         EditorID = $"ITC_RandomParts_{Regex.Replace(plan.Gun.EditorID ?? plan.Gun.FormKey.ID.ToString("X6"), "[^A-Za-z0-9_]", "")}_{++n}",
                         AttachPoint = attachPoint.ToLink<IKeywordGetter>(),
                         Includes = choices.Select(c => new ObjectModInclude
