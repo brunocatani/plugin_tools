@@ -27,4 +27,5 @@ Command-line .NET tool for Fallout 4 / Fallout 4 VR plugins: ESL compaction (`co
 - Deleted records are written without data, as the Creation Kit does.
 - The merged patches never include the plugin given by `--before` or anything after it.
 - `disaster` must reproduce the published DISASTER.esp on the base game and DLC (same weather, image space, sound and sound category records); check that after changing it.
+- A generated OMOD that is meant as a mod collection carries the record flag `0x80`, written raw: Mutagen's `AObjectModification.MajorFlag.ModCollection` is `0x40`, while Creation Kit collections carry `0x80`. Without the flag a freshly spawned item looks right, but every save load drops the parts picked from the collection and everything attached to them, so a gun comes back invisible with its base name. Check a generated collection's flags against a Creation Kit one, never against Mutagen's enum.
 - `merge-records` merges only lists of form links as sets. String lists (sound files) are replacements and stay whole; merging them would leave two plugins' replacement files side by side.
