@@ -206,6 +206,7 @@ public static class WeaponDistribution
             var poolChunks = Chunk(units.Select(u => u.Plugin).Distinct(), mods);
             var poolMods = poolChunks.Select((_, i) => new Fallout4Mod(ModKey.FromFileName($"{stem}_Pools{i + 1}.esp"), Fallout4Release.Fallout4) { IsSmallMaster = true }).ToList();
             var chunkOf = poolChunks.SelectMany((c, i) => c.Select(p => (p, i))).ToDictionary(x => x.p, x => x.i);
+            var worldPools = new Dictionary<string, FormKey>();
             foreach (var (anchor, formKey) in anchors)
             {
                 if (!lists.TryGetValue(formKey, out var winner))
@@ -221,6 +222,7 @@ public static class WeaponDistribution
                 {
                     const LeveledItem.Flag AllLevels = LeveledItem.Flag.CalculateFromAllLevelsLessThanOrEqualPlayer | LeveledItem.Flag.CalculateForEachItemInCount;
                     var top = new LeveledItem(patch.GetNextFormKey(), Fallout4Release.Fallout4) { EditorID = $"ITC_Pool_{anchor[3..]}", Flags = AllLevels, Entries = new() };
+                    var worldPieces = new List<(FormKey Pool, int Count, short From)>();
                     foreach (var group in members.GroupBy(m => chunkOf[m.Unit.Plugin]))
                     {
                         if (group.Count() > MaxListEntries)
@@ -259,8 +261,44 @@ public static class WeaponDistribution
                         var from = group.Min(m => m.Level);
                         for (var i = 0; i < share; i++)
                             top.Entries.Add(Entry(pool.FormKey, from));
+                        // The world side of this chunk: its guns in flat lists of at most 255, no sublists (see below).
+                        if (worldPlugins.Count > 0)
+                        {
+                            var flat = group.ToList();
+                            for (var piece = 0; piece * MaxListEntries < flat.Count; piece++)
+                            {
+                                var part = flat.Skip(piece * MaxListEntries).Take(MaxListEntries).ToList();
+                                var worldPiece = new LeveledItem(poolMod.GetNextFormKey(), Fallout4Release.Fallout4)
+                                {
+                                    EditorID = $"ITC_WorldPool{group.Key + 1}_{anchor[3..]}{(piece > 0 ? $"_{piece + 1}" : "")}",
+                                    Flags = AllLevels,
+                                    Entries = part.Select(m => Entry(m.Unit.Form, m.Level)).ToExtendedList(),
+                                };
+                                poolMod.LeveledItems.Add(worldPiece);
+                                worldPieces.Add((worldPiece.FormKey, part.Count, part.Min(m => m.Level)));
+                            }
+                        }
                     }
                     patch.LeveledItems.Add(top);
+                    // The world pool is what world plugins' lists get (see below): the anchor's own entries and the flat
+                    // world pieces of its chunks, weighted by size, the same even split between the two as the anchor.
+                    // The game walks every path through nested leveled lists while it loads, and a converted game nests
+                    // its gun lists deep inside many vendor and loot lists. Weight in a leveled list is repeated
+                    // references, and every repeated reference to a list multiplies the paths under it, so the world
+                    // side repeats only flat lists: through the anchor's top pool and its weighted sublists the worst
+                    // vendor list reached millions of paths and the load never ended. In the converted worlds every
+                    // gun of an anchor weighs the same; big packs are not damped there as they are in the pools.
+                    if (worldPlugins.Count > 0)
+                    {
+                        var vanilla = kept.Where(e => e.Data != null).ToList();
+                        var world = new LeveledItem(patch.GetNextFormKey(), Fallout4Release.Fallout4) { EditorID = $"ITC_WorldPool_{anchor[3..]}", Flags = AllLevels, Entries = new() };
+                        world.Entries.AddRange(vanilla.Select(e => Entry(e.Data!.Reference.FormKey, e.Data.Level, e.Data.Count)));
+                        foreach (var (pool, count, from) in worldPieces)
+                            for (var i = 0; i < Math.Max(1, (int)Math.Round((double)Math.Max(1, vanilla.Count) * count / members.Count)); i++)
+                                world.Entries.Add(Entry(pool, from));
+                        patch.LeveledItems.Add(world);
+                        worldPools[anchor] = world.FormKey;
+                    }
                     var vanillaLevels = kept.Select(e => e.Data?.Level ?? 1).DefaultIfEmpty((short)1).ToList();
                     foreach (var level in vanillaLevels)
                         kept.Add(Entry(top.FormKey, level));
@@ -268,10 +306,11 @@ public static class WeaponDistribution
                 copy.Entries = kept.ToExtendedList();
                 report.Add($"ANCHOR {anchor}: {removedBroken} broken entries removed, pool of {members.Count}");
             }
-            // World plugins' own lists: next to each pooled gun they hand out, the anchor list of that gun at the same
-            // level and count, so the base game's guns and every pool reach the converted worlds as an even pick with
-            // the original gun.
-            var anchorOf = pools.SelectMany(kv => kv.Value.Select(m => (m.Unit.Form, Anchor: kv.Key))).ToDictionary(x => x.Form, x => anchors[x.Anchor]);
+            // World plugins' own lists: next to each pooled gun they hand out, the world pool of that gun's anchor at the
+            // same level and count, so the base game's guns and every pool reach the converted worlds as an even pick
+            // with the original gun.
+            var anchorOf = pools.Where(kv => worldPools.ContainsKey(kv.Key))
+                .SelectMany(kv => kv.Value.Select(m => (m.Unit.Form, Anchor: kv.Key))).ToDictionary(x => x.Form, x => worldPools[x.Anchor]);
             foreach (var l in lists.Values.Where(l => worldPlugins.Contains(l.FormKey.ModKey)))
             {
                 var entries = l.Entries ?? Array.Empty<ILeveledItemEntryGetter>();
@@ -280,13 +319,13 @@ public static class WeaponDistribution
                     continue;
                 var room = MaxListEntries - entries.Count;
                 if (room < added.Count)
-                    report.Add($"WORLD  {l.EditorID}: room for {Math.Max(room, 0)} of {added.Count} anchor entries");
+                    report.Add($"WORLD  {l.EditorID}: room for {Math.Max(room, 0)} of {added.Count} world pool entries");
                 if (room <= 0)
                     continue;
                 var copy = patch.LeveledItems.GetOrAddAsOverride(l);
                 foreach (var e in added.Take(room))
                     copy.Entries!.Add(Entry(anchorOf[e.Data!.Reference.FormKey], e.Data.Level, e.Data.Count));
-                report.Add($"WORLD  {l.EditorID}: {Math.Min(room, added.Count)} anchor entries added");
+                report.Add($"WORLD  {l.EditorID}: {Math.Min(room, added.Count)} world pool entries added");
             }
 
             foreach (var key in rules.BrokenAnchors.Lists.Select(s => FormKey.Factory(s)))
