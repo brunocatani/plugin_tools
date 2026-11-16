@@ -428,9 +428,18 @@ public static class WeaponDistribution
                 }
             }
 
-            // 6. excluded weapons out of every leveled list that holds them, on top of this patch's own changes to it
+            // 6. excluded weapons out of every leveled list that holds them, on top of this patch's own changes to it.
+            // Copies added to the world always stay: a mod's list reached from something placed in the world (a placed
+            // reference of the list, a placed container or actor holding it, a quest alias that creates or carries it)
+            // keeps its entries. Base game and DLC lists are the distribution itself and never count as placed.
+            var placedLists = PlacedLists(mods, lists, cache);
             foreach (var l in lists.Values.Where(l => (l.Entries ?? Array.Empty<ILeveledItemEntryGetter>()).Any(e => excluded.Contains(e.Data?.Reference.FormKey ?? FormKey.Null))))
             {
+                if (placedLists.Contains(l.FormKey))
+                {
+                    report.Add($"KEEP {l.EditorID}: hands out copies placed in the world, excluded weapons stay in it");
+                    continue;
+                }
                 var copy = patch.LeveledItems.GetOrAddAsOverride(l);
                 var before = copy.Entries!.Count;
                 copy.Entries = copy.Entries.Where(e => !excluded.Contains(e.Data?.Reference.FormKey ?? FormKey.Null)).ToExtendedList();
@@ -531,6 +540,57 @@ public static class WeaponDistribution
             Flush();
         }
         return rounds;
+    }
+
+    // The mods' leveled lists that hand out copies placed in the world: from every placed reference and actor and every
+    // quest reference alias of a mod, through containers, actors' items and outfits and nested lists, never into the
+    // base game and DLC.
+    private static HashSet<FormKey> PlacedLists(List<IFallout4ModDisposableGetter> mods, Dictionary<FormKey, ILeveledItemGetter> lists,
+        ILinkCache<IFallout4Mod, IFallout4ModGetter> cache)
+    {
+        var queue = new Queue<FormKey>();
+        foreach (var mod in mods.Where(m => !BaseMasters.Contains(m.ModKey)))
+        {
+            foreach (var placed in mod.EnumerateMajorRecords<IPlacedObjectGetter>())
+            {
+                queue.Enqueue(placed.Base.FormKey);
+                // XLIB: the list a placed copy rolls its version from
+                queue.Enqueue(placed.LeveledItemBaseObject.FormKey);
+            }
+            foreach (var actor in mod.EnumerateMajorRecords<IPlacedNpcGetter>())
+                queue.Enqueue(actor.Base.FormKey);
+            foreach (var alias in mod.Quests.SelectMany(q => q.Aliases ?? Array.Empty<IAQuestAliasGetter>()).OfType<IQuestReferenceAliasGetter>())
+            {
+                if (alias.CreateReferenceToObject is { } create)
+                    queue.Enqueue(create.Object.FormKey);
+                foreach (var item in alias.Items ?? Array.Empty<IContainerEntryGetter>())
+                    queue.Enqueue(item.Item.Item.FormKey);
+            }
+        }
+        var seen = new HashSet<FormKey>();
+        var found = new HashSet<FormKey>();
+        while (queue.TryDequeue(out var key))
+        {
+            if (key.IsNull || BaseMasters.Contains(key.ModKey) || !seen.Add(key))
+                continue;
+            IEnumerable<FormKey> inner = Array.Empty<FormKey>();
+            if (lists.TryGetValue(key, out var list))
+            {
+                found.Add(key);
+                inner = (list.Entries ?? Array.Empty<ILeveledItemEntryGetter>()).Select(e => e.Data?.Reference.FormKey ?? FormKey.Null);
+            }
+            else if (cache.TryResolve<IContainerGetter>(key, out var container))
+                inner = (container.Items ?? Array.Empty<IContainerEntryGetter>()).Select(i => i.Item.Item.FormKey);
+            else if (cache.TryResolve<INpcGetter>(key, out var npc))
+            {
+                inner = (npc.Items ?? Array.Empty<IContainerEntryGetter>()).Select(i => i.Item.Item.FormKey);
+                if (cache.TryResolve<IOutfitGetter>(npc.DefaultOutfit.FormKey, out var outfit))
+                    inner = inner.Concat((outfit.Items ?? Array.Empty<IFormLinkGetter<IOutfitTargetGetter>>()).Select(i => i.FormKey));
+            }
+            foreach (var next in inner)
+                queue.Enqueue(next);
+        }
+        return found;
     }
 
     private static bool IsExcluded(string editorId, ModKey plugin, Rules rules) =>
