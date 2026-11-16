@@ -39,6 +39,10 @@ const string Usage = """
         are disabled, records it overrides and wins get the latest other version. Gives an area to one of
         two mods that both rework it. Place the patch after both.
 
+    plugin_tools dump-weapons --mo2 <instance folder> [--profile <name>] --out <file.json>
+        Read-only. Writes every weapon the active plugins define (winning version): name, ammo, fire flags,
+        animation type, keywords, models and each object template's parts with their models and attach points.
+
     Without --profile, the profile selected in ModOrganizer.ini is used.
     """;
 
@@ -85,6 +89,8 @@ switch (args[0])
             Option("--properties")!.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries), Option("--out")!);
     case "distribute-weapons" when Option("--mo2") != null && Option("--after") != null && Option("--rules") != null && Option("--out") != null && Option("--report") != null:
         return WeaponDistribution.Run(LoadMo2()!, Option("--after")!, Option("--rules")!, Option("--out")!, Option("--report")!);
+    case "dump-weapons" when Option("--mo2") != null && Option("--out") != null:
+        return WeaponDump.Run(LoadMo2()!, Option("--out")!);
     case "drop-plugin" when Option("--mo2") != null && Option("--entries") != null && Option("--out") != null:
         return DropPlugin.Run(LoadMo2()!, Option("--entries")!, Option("--out")!);
     default:

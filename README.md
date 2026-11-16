@@ -117,6 +117,14 @@ Writes listed placed objects and actors as they would be without one plugin. Use
 
 The cells and worldspaces holding the records are copied from their winning versions, so the patch changes nothing else. The patch is ESL-flagged; load it after both mods. Rerun it after the load order changes.
 
+### dump-weapons
+
+```text
+plugin_tools dump-weapons --mo2 <instance folder> [--profile <name>] --out <file.json>
+```
+
+Read-only. Writes one JSON row per weapon each plugin of the profile defines: plugin, form key, editor ID, name, playable, automatic and bolt-action flags, animation type, round, keywords, world and first-person models, and every object template with its parts. A part lists its model, attach point, slots, optional and don't-use-all flags and the parts a collection includes.
+
 ## Build
 
 Requires the .NET 9 SDK.
