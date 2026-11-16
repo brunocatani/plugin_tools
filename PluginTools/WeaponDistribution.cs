@@ -124,6 +124,17 @@ public static class WeaponDistribution
                 }
             }
 
+            // Weapons of any kind (guns, melee, grenades) that a profile leaves out of its world: an "exclude" override
+            // by editor ID or plugin. They join no pool, every leveled list loses its entries for them (step 6) and an
+            // injector script naming one is removed, so nothing hands them out.
+            var excluded = new HashSet<FormKey>();
+            foreach (var mod in mods.Where(m => !BaseMasters.Contains(m.ModKey)))
+                foreach (var weapon in mod.Weapons)
+                    if (weapon.FormKey.ModKey == mod.ModKey && IsExcluded(weapon.EditorID ?? "", mod.ModKey, rules))
+                        excluded.Add(weapon.FormKey);
+            foreach (var key in excluded)
+                guns.Remove(key);
+
             // a list's guns, through its own sublists
             HashSet<FormKey> GunsIn(FormKey list, HashSet<FormKey> seen)
             {
@@ -361,8 +372,8 @@ public static class WeaponDistribution
                 report.Add($"STRIP  {l.EditorID}: {before - copy.Entries.Count} mod gun entries removed");
             }
 
-            // 5. injector quests of the mods we distribute, chunked like the pools
-            var gunPlugins = pooled.Select(u => u.Plugin).Where(p => !worldPlugins.Contains(p)).ToHashSet();
+            // 5. injector quests of the mods we distribute and of the mods with excluded weapons, chunked like the pools
+            var gunPlugins = pooled.Select(u => u.Plugin).Concat(excluded.Select(f => f.ModKey)).Where(p => !worldPlugins.Contains(p)).ToHashSet();
             var formLists = loadOrder.PriorityOrder.FormList().WinningOverrides().ToDictionary(f => f.FormKey);
             var questChunks = Chunk(gunPlugins, mods);
             var questMods = questChunks.Select((_, i) => new Fallout4Mod(ModKey.FromFileName($"{stem}_InjectorsOff{i + 1}.esp"), Fallout4Release.Fallout4) { IsSmallMaster = true }).ToList();
@@ -384,7 +395,8 @@ public static class WeaponDistribution
                         foreach (var f in links)
                             if (formLists.TryGetValue(f, out var fl))
                                 expanded.UnionWith(fl.Items.Select(i => i.FormKey));
-                        return expanded.Any(f => distributed.Contains(f) || (lists.ContainsKey(f) && !BaseMasters.Contains(f.ModKey) && GunsIn(f, new HashSet<FormKey>()).Overlaps(distributed)))
+                        // an excluded weapon counts only when named directly: a list holding one loses it in step 7
+                        return expanded.Any(f => distributed.Contains(f) || excluded.Contains(f) || (lists.ContainsKey(f) && !BaseMasters.Contains(f.ModKey) && GunsIn(f, new HashSet<FormKey>()).Overlaps(distributed)))
                                && expanded.Any(f => lists.ContainsKey(f) && BaseMasters.Contains(f.ModKey));
                     }
                     var vm = quest.VirtualMachineAdapter;
@@ -416,7 +428,18 @@ public static class WeaponDistribution
                 }
             }
 
-            // 6. random parts for every distributed mod gun
+            // 6. excluded weapons out of every leveled list that holds them, on top of this patch's own changes to it
+            foreach (var l in lists.Values.Where(l => (l.Entries ?? Array.Empty<ILeveledItemEntryGetter>()).Any(e => excluded.Contains(e.Data?.Reference.FormKey ?? FormKey.Null))))
+            {
+                var copy = patch.LeveledItems.GetOrAddAsOverride(l);
+                var before = copy.Entries!.Count;
+                copy.Entries = copy.Entries.Where(e => !excluded.Contains(e.Data?.Reference.FormKey ?? FormKey.Null)).ToExtendedList();
+                report.Add($"EXCLUDE {l.EditorID}: {before - copy.Entries.Count} excluded weapon entries removed");
+            }
+            foreach (var key in excluded)
+                report.Add($"EXCLUDED {key.ModKey} {(cache.TryResolve<IWeaponGetter>(key, out var excludedWeapon) ? excludedWeapon.EditorID : key.ToString())}");
+
+            // 7. random parts for every distributed mod gun
             var randomMods = RandomAttachments.Build(distributed.Where(guns.ContainsKey).Select(f => guns[f]).ToList(), cache, mods,
                 loadOrder.PriorityOrder.ConstructibleObject().WinningOverrides(), stem, report);
 
@@ -509,6 +532,10 @@ public static class WeaponDistribution
         }
         return rounds;
     }
+
+    private static bool IsExcluded(string editorId, ModKey plugin, Rules rules) =>
+        (rules.Overrides.TryGetValue(editorId, out var byId) && byId == "exclude")
+        || (rules.Overrides.TryGetValue(plugin.FileName.String, out var byPlugin) && byPlugin == "exclude");
 
     private static string Classify(Unit unit, string ammo, Rules rules)
     {
