@@ -23,6 +23,11 @@ const string Usage = """
         plugins that load before <plugin> into one ESL-flagged patch, field by field. Lists of form
         links merge their additions and removals. Place the patch directly before <plugin>.
 
+    plugin_tools extract-records <plugin> [<plugin> ...] --types <SIG,...> --out <file.esp> [--mo2 <instance folder> [--profile <name>]]
+        Copies the plugins' overrides of the given types (RACE, OMOD, KYWD, IDLE) into one new ESL-flagged
+        plugin and nothing else; a later plugin wins a record several override. Fails when a plugin
+        defines records of those types itself or has none. With --mo2, masters follow its load order.
+
     plugin_tools disaster --mo2 <instance folder> [--profile <name>] --before <plugin> --out <file.esp>
         Ties interiors to the weather region of the exterior they are entered from and splits those
         weathers' sounds into exterior and quieter interior versions (a port of the DISASTER xEdit
@@ -98,6 +103,13 @@ switch (args[0])
     case "merge-records" when Option("--mo2") != null && Option("--before") != null && Option("--out") != null && Option("--types") != null:
         return RecordMerge.Run(LoadMo2()!, Option("--before")!, Option("--out")!,
             Option("--types")!.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+    case "extract-records" when args.Length >= 2 && Option("--types") != null && Option("--out") != null:
+    {
+        // sources: the arguments before the first option
+        var sources = args.Skip(1).TakeWhile(a => !a.StartsWith("--")).ToList();
+        return RecordExtract.Run(sources, Option("--types")!.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries),
+            Option("--out")!, LoadMo2());
+    }
     case "disaster" when Option("--mo2") != null && Option("--before") != null && Option("--out") != null:
         return InteriorWeather.Run(LoadMo2()!, Option("--before")!, Option("--out")!);
     case "strip-properties" when Option("--mo2") != null && Option("--plugin") != null && Option("--properties") != null && Option("--out") != null:

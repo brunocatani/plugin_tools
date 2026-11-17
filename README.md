@@ -65,6 +65,14 @@ Like `merge-leveled`, for records of the listed types: `SNDR`, `SOPM`, `KSSM`, `
 
 Records whose merge equals the last plugin's version are left out. Rerun it after every change to the plugin list; a previous copy of the patch is ignored as input.
 
+### extract-records
+
+```text
+plugin_tools extract-records <plugin> [<plugin> ...] --types <SIG,...> --out <file.esp> [--mo2 <instance folder> [--profile <name>]]
+```
+
+Copies the plugins' overrides of the listed types (`RACE`, `OMOD`, `KYWD`, `IDLE`) into one new ESL-flagged plugin and leaves everything else behind, for example the race subgraph data of a Tactical Reload patch without its weapon overrides. A later plugin wins a record several of them override. It fails when a plugin defines records of those types itself (they cannot move to another plugin without new IDs) or has none of them. With `--mo2`, the masters follow that profile's load order.
+
 ### disaster
 
 ```text
