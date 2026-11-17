@@ -250,6 +250,13 @@ public static class LeveledDistribution
                 {
                     var top = new LeveledItem(patch.GetNextFormKey(), Fallout4Release.Fallout4) { EditorID = $"{kind.PoolPrefix}_{name}", Flags = AllLevels, Entries = new() };
                     var worldPieces = new List<(FormKey Pool, int Count, short From)>();
+                    // The top pool picks each chunk pool in proportion to its size by holding it that many times. The
+                    // game's load walks every path through nested lists, once per weapon, and every repeated reference
+                    // multiplies the paths under it, so the repeats are divided by their greatest common divisor: the
+                    // same odds with the fewest references (one chunk: one reference instead of 20).
+                    var shares = members.GroupBy(m => chunkOf[m.Unit.Plugin])
+                        .ToDictionary(g => g.Key, g => Math.Max(1, (int)Math.Round(20.0 * g.Count() / members.Count)));
+                    var shareGcd = shares.Values.Aggregate(0, Gcd);
                     foreach (var group in members.GroupBy(m => chunkOf[m.Unit.Plugin]))
                     {
                         if (group.Count() > MaxListEntries)
@@ -284,7 +291,7 @@ public static class LeveledDistribution
                         }
                         poolMod.LeveledItems.Add(pool);
                         // a chunk pool rolls nothing below its weakest item's level, so the top pool only reaches it from there
-                        var share = Math.Max(1, (int)Math.Round(20.0 * group.Count() / members.Count));
+                        var share = shares[group.Key] / shareGcd;
                         var from = group.Min(m => m.Level);
                         for (var i = 0; i < share; i++)
                             top.Entries.Add(Entry(pool.FormKey, from));
@@ -531,6 +538,8 @@ public static class LeveledDistribution
         }
         return chunks;
     }
+
+    private static int Gcd(int a, int b) => b == 0 ? a : Gcd(b, a % b);
 
     private static LeveledItemEntry Entry(FormKey item, short level, short count = 1) => new()
     {
