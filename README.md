@@ -99,6 +99,21 @@ Replaces the distribution of every weapon mod that loads up to `--after` with on
 
 A plugin holds at most 254 masters, so the pools, the quest overrides and the random-part guns are split into numbered `_Pools`, `_InjectorsOff` and `_Random` plugins next to `--out`. Load them right after `--after`: the pools first, then the quest plugins, then `--out`, then the `_Random` plugins. The rules file names the skipped plugins and editor-ID patterns, the round patterns, the anchors, the lists with broken guns, the Flying BRICKS patch folder and per-gun or per-plugin overrides. The report lists each gun's anchor, level, damage and round, every list changed and every script removed.
 
+### distribute-armor
+
+```text
+plugin_tools distribute-armor --mo2 <instance folder> [--profile <name>] --after <plugin> --rules <rules.json> --out <file.esp> --report <file.txt>
+```
+
+The same distribution for armor and clothing, with the same pools, chunked plugins, world plugins, stripped base-list entries, injector removal and exclusions as `distribute-weapons`. Each playable piece worn by humans joins its anchor by its biped slots:
+
+- a body piece over the armor slots: `Armor_Suit` from the rules' `suitArmorRating`, else `Armor_Clothes`;
+- a body piece under them: `Armor_Underarmor` when it protects, else `Armor_Clothes`;
+- an armor slot alone: `Armor_Torso`, `Armor_ArmLeft`, `Armor_ArmRight`, `Armor_LegLeft`, `Armor_LegRight`;
+- the head: `Armor_Helmet`; eyes, mouth or beard alone: `Armor_Facegear`.
+
+Power armor and accessories (hands only, backpacks, rings, watches) are skipped. Pieces rank by armor rating plus resistances: unprotective pieces roll from level 1, the rest from 1, 9 or 17 like the vanilla piecemeal lists. A mod's own lists never join as one unit, since they are mostly outfit sets. `extraAnchors` names further vanilla lists that hold the same pool as an anchor's main list (vendor and raider headgear next to the piecemeal helmets).
+
 ### drop-plugin
 
 ```text

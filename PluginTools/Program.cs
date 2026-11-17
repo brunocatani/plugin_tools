@@ -34,6 +34,10 @@ const string Usage = """
         they resemble, Damn Apocalypse's broken guns are removed, mod guns other plugins put into base game
         lists are taken out and the mods' injector quests are turned off. Place the patch after <plugin>.
 
+    plugin_tools distribute-armor --mo2 <instance folder> [--profile <name>] --after <plugin> --rules <rules.json> --out <file.esp> --report <file.txt>
+        The same for armor and clothing: each piece joins the vanilla lists of what it covers (piecemeal
+        torso, arms, legs, helmets, suits, underarmor, clothes, face gear). Place the patch after <plugin>.
+
     plugin_tools drop-plugin --mo2 <instance folder> [--profile <name>] --entries <entries.json> --out <file.esp>
         Writes the listed records as they would be without the plugin each entry names: records it adds
         are disabled, records it overrides and wins get the latest other version. Gives an area to one of
@@ -92,6 +96,8 @@ switch (args[0])
     case "strip-properties" when Option("--mo2") != null && Option("--plugin") != null && Option("--properties") != null && Option("--out") != null:
         return ScriptProperties.Run(LoadMo2()!, Option("--plugin")!,
             Option("--properties")!.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries), Option("--out")!);
+    case "distribute-armor" when Option("--mo2") != null && Option("--after") != null && Option("--rules") != null && Option("--out") != null && Option("--report") != null:
+        return ArmorDistribution.Run(LoadMo2()!, Option("--after")!, Option("--rules")!, Option("--out")!, Option("--report")!);
     case "distribute-weapons" when Option("--mo2") != null && Option("--after") != null && Option("--rules") != null && Option("--out") != null && Option("--report") != null:
         return WeaponDistribution.Run(LoadMo2()!, Option("--after")!, Option("--rules")!, Option("--out")!, Option("--report")!);
     case "swap-weapons" when Option("--mo2") != null && Option("--map") != null && Option("--out") != null && Option("--report") != null:
