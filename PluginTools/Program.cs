@@ -9,6 +9,10 @@ const string Usage = """
         --check reports what would change and what blocks it, without writing.
         --map writes the old and new local IDs of each renumbered record, one pair per line.
 
+    plugin_tools remap-dependent <plugin> --map <master>=<map file> [--map <master>=<map file> ...]
+        Applies earlier compactions to one plugin restored from its source: links to each named master's
+        old IDs get the new IDs from that master's compact --map file. Writes only when an old ID is left.
+
     plugin_tools merge-leveled --mo2 <instance folder> [--profile <name>] --before <plugin> --out <file.esp> [--trace <EditorID>]
         Merges every leveled item and NPC list edited by two or more active plugins that load before
         <plugin> into one ESL-flagged patch. Place the patch directly before <plugin>.
@@ -85,6 +89,9 @@ switch (args[0])
 {
     case "compact" when args.Length >= 2:
         return Compactor.Run(args[1], LoadMo2Profiles(), args.Contains("--check"), Option("--map"));
+    case "remap-dependent" when args.Length >= 4 && args.Contains("--map"):
+        return Compactor.RemapDependent(args[1], args.Select((a, i) => (a, i)).Where(x => x.a == "--map" && x.i + 1 < args.Length)
+            .Select(x => args[x.i + 1].Split('=', 2)).Select(p => (p[0], p[1])).ToList());
     case "merge-leveled" when Option("--mo2") != null && Option("--before") != null && Option("--out") != null:
         LeveledMerge.Trace = Option("--trace");
         return LeveledMerge.Run(LoadMo2()!, Option("--before")!, Option("--out")!);

@@ -125,6 +125,63 @@ public static class Compactor
         return ok ? 0 : 4;
     }
 
+    /// <summary>
+    /// Applies earlier compactions to one dependent: for each compacted master and its map (old and new local IDs,
+    /// as compact --map writes), every link and record of the dependent that names an old ID gets the new one. Used
+    /// when a dependent is restored from its source while its masters stay compacted. A dependent with no old ID
+    /// left is not written.
+    /// </summary>
+    public static int RemapDependent(string dependentPath, IReadOnlyList<(string Master, string MapPath)> maps)
+    {
+        dependentPath = Path.GetFullPath(dependentPath);
+        var name = Path.GetFileName(dependentPath);
+        var masters = PluginHeader.Masters(dependentPath).ToList();
+        var mapping = new Dictionary<FormKey, FormKey>();
+        var idsByMaster = new List<(string Master, Dictionary<uint, uint> Ids)>();
+        foreach (var (master, mapPath) in maps)
+        {
+            if (!masters.Contains(master, StringComparer.OrdinalIgnoreCase))
+            {
+                Console.WriteLine($"{name}: {master} is not one of its masters");
+                return 2;
+            }
+            var key = ModKey.FromFileName(master);
+            var ids = File.ReadLines(mapPath).Where(l => l.Trim().Length > 0).Select(l => l.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+                .ToDictionary(p => Convert.ToUInt32(p[0], 16), p => Convert.ToUInt32(p[1], 16));
+            foreach (var (from, to) in ids)
+                mapping[new FormKey(key, from)] = new FormKey(key, to);
+            idsByMaster.Add((master, ids));
+        }
+
+        int Stale()
+        {
+            using var m = Fallout4Mod.CreateFromBinaryOverlay(new ModPath(dependentPath), Fallout4Release.Fallout4);
+            return m.EnumerateMajorRecords().SelectMany(r => r.EnumerateFormLinks().Select(l => l.FormKey).Append(r.FormKey)).Count(mapping.ContainsKey);
+        }
+        var before = Stale();
+        if (before == 0)
+        {
+            Console.WriteLine($"{name}: no old IDs, nothing to do");
+            return 0;
+        }
+        var mod = Fallout4Mod.CreateFromBinary(new ModPath(dependentPath), Fallout4Release.Fallout4);
+        mod.RemapLinks(mapping);
+        Write(mod, dependentPath, lowerRange: false);
+        var leftovers = new List<string>();
+        foreach (var (master, ids) in idsByMaster)
+        {
+            var index = PluginHeader.Masters(dependentPath).ToList().FindIndex(m => m.Equals(master, StringComparison.OrdinalIgnoreCase));
+            leftovers.AddRange(BinaryRenumber.Apply(dependentPath, index, ids, setLightFlag: false));
+        }
+        foreach (var l in leftovers)
+            Console.WriteLine($"  OLD ID LEFT (field unknown to Mutagen): {name}: {l}");
+        var after = Stale();
+        if (after > 0)
+            Console.WriteLine($"  VERIFY: {name} still has {after} links to old form IDs");
+        Console.WriteLine($"{name}: {before} old links remapped through {string.Join(", ", maps.Select(m => m.Master))}{(after == 0 && leftovers.Count == 0 ? ", verified" : "")}");
+        return after == 0 && leftovers.Count == 0 ? 0 : 4;
+    }
+
     private static void Write(Fallout4Mod mod, string path, bool lowerRange)
     {
         var tmp = path + ".plugin_tools.tmp";

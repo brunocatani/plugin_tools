@@ -25,6 +25,14 @@ IDs below 0x800 load in Fallout 4 VR only with Daytripper4's `ExtendedFormRange`
 
 Exit codes: 0 done or nothing to do, 2 too many records for a light plugin, 3 blocked, 4 verification failed.
 
+### remap-dependent
+
+```text
+plugin_tools remap-dependent <plugin> --map <master>=<map file> [--map <master>=<map file> ...]
+```
+
+Applies earlier compactions to one plugin that was restored from its source while its masters stay compacted. Every link and record that names one of a master's old IDs gets the new ID from that master's `compact --map` file, with the same rewrite `compact` applies to dependents, so the result is identical to compacting with the plugin in place. A plugin with no old ID left is not written.
+
 ### merge-leveled
 
 ```text
