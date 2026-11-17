@@ -51,7 +51,11 @@ public static class WeaponSwap
     public static int Run(Mo2Profile mo2, string mapPath, string outPath, string reportPath)
     {
         var outName = Path.GetFileName(outPath);
-        var names = mo2.LoadOrder.Where(p => !p.Equals(outName, StringComparison.OrdinalIgnoreCase)).ToList();
+        var stem = Path.GetFileNameWithoutExtension(outName);
+        // its own earlier outputs are no input: their copies already hold the replacements
+        bool Own(string p) => p.Equals(outName, StringComparison.OrdinalIgnoreCase)
+                              || System.Text.RegularExpressions.Regex.IsMatch(p, $"^{System.Text.RegularExpressions.Regex.Escape(stem)}_Placed\\d+\\.esp$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        var names = mo2.LoadOrder.Where(p => !Own(p)).ToList();
         var missing = names.Where(n => mo2.Resolve(n) == null).ToList();
         if (missing.Count > 0)
         {
@@ -142,7 +146,6 @@ public static class WeaponSwap
             }
             // placed copies sit in cells many plugins edit, and each copied cell brings its masters: they go into
             // _PlacedN plugins, a new one whenever the next copy would take the current one past the master limit
-            var stem = Path.GetFileNameWithoutExtension(outName);
             var placedMods = new List<(Fallout4Mod Mod, HashSet<ModKey> Masters)>();
             foreach (var ctx in loadOrder.PriorityOrder.PlacedObject().WinningContextOverrides(cache))
             {
