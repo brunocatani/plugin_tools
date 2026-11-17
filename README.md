@@ -117,6 +117,20 @@ Writes listed placed objects and actors as they would be without one plugin. Use
 
 The cells and worldspaces holding the records are copied from their winning versions, so the patch changes nothing else. The patch is ESL-flagged; load it after both mods. Rerun it after the load order changes.
 
+### swap-weapons
+
+```text
+plugin_tools swap-weapons --mo2 <instance folder> [--profile <name>] --map <map.json> --out <file.esp> --report <file.txt>
+```
+
+Puts modded weapons in place of others wherever the load order hands them out: the winning leveled item lists, NPC inventories, outfits, containers and placed objects that reference a mapped weapon are overridden with the replacement. Map entries:
+
+```json
+[{"from": "004822:Fallout4.esm", "to": "00081C:F4NV-N99.esp", "scope": "all"}]
+```
+
+`scope` is `all` (every record) or `f34` (only records `Fallout34.esm` or `FalloutNV34.esm` define). An entry whose replacement plugin is not active is skipped and reported. Placed objects get their winning worldspace and cell copied first and go into `_Placed1`, `_Placed2`... plugins next to `--out`, a new one whenever the next copy would pass the master limit. Load them all after every plugin that edits those records. The report lists each swap with its reference count, and swaps nothing references.
+
 ### dump-weapons
 
 ```text

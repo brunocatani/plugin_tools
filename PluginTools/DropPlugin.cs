@@ -122,7 +122,7 @@ public static class DropPlugin
 
     /// <summary>Copies the record's worldspace and cell from their winning versions before the record itself, so
     /// the record's own context (possibly an older version) does not bring older parents along.</summary>
-    private static void AddParents(ILinkCache<IFallout4Mod, IFallout4ModGetter> cache, IModContext ctx, Fallout4Mod patch)
+    internal static void AddParents(ILinkCache<IFallout4Mod, IFallout4ModGetter> cache, IModContext ctx, Fallout4Mod patch)
     {
         var parents = new List<FormKey>();
         for (var p = ctx.Parent; p != null; p = p.Parent)
