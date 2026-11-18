@@ -95,6 +95,21 @@ plugin_tools strip-properties --mo2 <instance folder> [--profile <name>] --plugi
 
 Writes one ESL-flagged patch that overrides every quest of `--plugin` whose scripts have one of the named properties, without those properties. Each quest is copied from its winning version in the profile, so other plugins' changes to it are kept; load the patch after all of them. A script that checks an unset object property skips what it would do with it, so this turns off single targets of an injection script: Munitions' ammo injection quests stop adding to `LLI_Vendor_Ammo_WeaponStore` with `--properties LLI_Vendor_Ammo_WeaponStore`.
 
+### quiet-prompts
+
+```text
+plugin_tools quiet-prompts --mo2 <instance folder> [--profile <name>] --spec <spec.json> --out <file.esp>
+```
+
+Writes one ESL-flagged patch that silences mods' setup prompts without editing their scripts. The spec is JSON with `quests` and `messages` arrays; each entry names a record by `plugin` and `edid` and gives an `action`:
+
+- quest `off`: the quest no longer starts with the game and loses all its scripts and stage fragments, so a stage another script sets runs nothing;
+- quest `strip` with `scripts`: only the named scripts are removed, for a quest that also does work the mod needs;
+- quest `start` with `stage`: the quest starts with the game and runs that stage on start;
+- message `notify`: a message box without buttons becomes a corner notification.
+
+Records are copied from their winning versions in the profile; load the patch after every plugin that edits them. Entries of plugins the profile does not enable are skipped; an enabled plugin without the named record, a missing stage or script, or a message with buttons stops the command without writing.
+
 ### distribute-weapons
 
 ```text

@@ -38,6 +38,11 @@ const string Usage = """
         quest's winning version, without those properties. Place the patch after the plugin and every
         plugin that overrides those quests.
 
+    plugin_tools quiet-prompts --mo2 <instance folder> [--profile <name>] --spec <spec.json> --out <file.esp>
+        Silences mods' setup prompts: the spec's quests are turned off ("off"), lose named scripts ("strip") or
+        start with the game at a stage ("start"); its messages become corner notifications ("notify"). Entries
+        of plugins the profile does not enable are skipped. Place the patch after every plugin that edits them.
+
     plugin_tools distribute-weapons --mo2 <instance folder> [--profile <name>] --after <plugin> --rules <rules.json> --out <file.esp> --report <file.txt>
         Replaces every weapon mod's own distribution: mod guns join pools anchored to the vanilla gun lists
         they resemble, Damn Apocalypse's broken guns are removed, mod guns other plugins put into base game
@@ -115,6 +120,8 @@ switch (args[0])
     case "strip-properties" when Option("--mo2") != null && Option("--plugin") != null && Option("--properties") != null && Option("--out") != null:
         return ScriptProperties.Run(LoadMo2()!, Option("--plugin")!,
             Option("--properties")!.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries), Option("--out")!);
+    case "quiet-prompts" when Option("--mo2") != null && Option("--spec") != null && Option("--out") != null:
+        return QuietPrompts.Run(LoadMo2()!, Option("--spec")!, Option("--out")!);
     case "distribute-armor" when Option("--mo2") != null && Option("--after") != null && Option("--rules") != null && Option("--out") != null && Option("--report") != null:
         return ArmorDistribution.Run(LoadMo2()!, Option("--after")!, Option("--rules")!, Option("--out")!, Option("--report")!);
     case "distribute-weapons" when Option("--mo2") != null && Option("--after") != null && Option("--rules") != null && Option("--out") != null && Option("--report") != null:
