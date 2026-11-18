@@ -22,7 +22,7 @@ namespace PluginTools;
 /// </summary>
 public static class QuietPrompts
 {
-    sealed record Entry(string Plugin, string Edid, string Action, string[]? Scripts, ushort? Stage);
+    sealed record Entry(string Plugin, string Edid, string Action, string[]? Scripts, ushort? Stage, string[]? Profiles);
 
     public static int Run(Mo2Profile mo2, string specPath, string outPath)
     {
@@ -39,10 +39,14 @@ public static class QuietPrompts
             ? a.EnumerateArray().Select(e => new Entry(e.GetProperty("plugin").GetString()!, e.GetProperty("edid").GetString()!,
                 e.GetProperty("action").GetString()!,
                 e.TryGetProperty("scripts", out var s) ? s.EnumerateArray().Select(x => x.GetString()!).ToArray() : null,
-                e.TryGetProperty("stage", out var st) ? st.GetUInt16() : null)).ToList()
+                e.TryGetProperty("stage", out var st) ? st.GetUInt16() : null,
+                e.TryGetProperty("profiles", out var pr) ? pr.EnumerateArray().Select(x => x.GetString()!).ToArray() : null)).ToList()
             : new List<Entry>();
-        var quests = Read("quests");
-        var messages = Read("messages");
+        // an entry with "profiles" applies only in those MO2 profiles
+        var profileName = Path.GetFileName(mo2.ProfileDir.TrimEnd('\\', '/'));
+        bool Here(Entry e) => e.Profiles == null || e.Profiles.Contains(profileName, StringComparer.OrdinalIgnoreCase);
+        var quests = Read("quests").Where(Here).ToList();
+        var messages = Read("messages").Where(Here).ToList();
 
         var mods = new List<IFallout4ModDisposableGetter>();
         try

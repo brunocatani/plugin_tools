@@ -108,7 +108,7 @@ Writes one ESL-flagged patch that silences mods' setup prompts without editing t
 - quest `start` with `stage`: the quest starts with the game and runs that stage on start;
 - message `notify`: a message box without buttons becomes a corner notification.
 
-Records are copied from their winning versions in the profile; load the patch after every plugin that edits them. Entries of plugins the profile does not enable are skipped; an enabled plugin without the named record, a missing stage or script, or a message with buttons stops the command without writing.
+An entry with a `profiles` array applies only in those MO2 profiles. Records are copied from their winning versions in the profile; load the patch after every plugin that edits them. Entries of plugins the profile does not enable are skipped; an enabled plugin without the named record, a missing stage or script, or a message with buttons stops the command without writing.
 
 ### distribute-weapons
 
