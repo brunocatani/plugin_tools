@@ -66,6 +66,10 @@ const string Usage = """
         Read-only. Writes every weapon the active plugins define (winning version): name, ammo, fire flags,
         animation type, keywords, models and each object template's parts with their models and attach points.
 
+    plugin_tools link-lod <master> [<master> ...] --lod <folder> [--lod <folder> ...] --out <file.esp>
+        Overrides every static of the masters whose model has <model>_lod.nif under a LOD folder's meshes\
+        with the Has Distant LOD flag and that model on LOD levels 0-2, for object LOD generation.
+
     Without --profile, the profile selected in ModOrganizer.ini is used.
     """;
 
@@ -130,6 +134,10 @@ switch (args[0])
         return WeaponSwap.Run(LoadMo2()!, Option("--map")!, Option("--out")!, Option("--report")!);
     case "dump-weapons" when Option("--mo2") != null && Option("--out") != null:
         return WeaponDump.Run(LoadMo2()!, Option("--out")!);
+    case "link-lod" when args.Length >= 2 && Option("--lod") != null && Option("--out") != null:
+        return LinkLod.Run(args.Skip(1).TakeWhile(a => !a.StartsWith("--")).ToList(),
+            args.Select((a, i) => (a, i)).Where(x => x.a == "--lod" && x.i + 1 < args.Length).Select(x => args[x.i + 1]).ToList(),
+            Option("--out")!);
     case "drop-plugin" when Option("--mo2") != null && Option("--entries") != null && Option("--out") != null:
         return DropPlugin.Run(LoadMo2()!, Option("--entries")!, Option("--out")!);
     default:
