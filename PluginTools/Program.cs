@@ -71,6 +71,10 @@ const string Usage = """
         Distant LOD flag and that model on LOD levels 0-2, for object LOD generation. Plugins in load order:
         each static is copied from its last version among them. Load the output after all of them.
 
+    plugin_tools disable-refs <master> --ids <ids.txt> --out <file.esp>
+        Overrides the master's placed objects listed by object ID (hex, one per line) as Initially Disabled
+        and moved 30000 units down: the safe way to remove references a converted mod deleted.
+
     Without --profile, the profile selected in ModOrganizer.ini is used.
     """;
 
@@ -139,6 +143,8 @@ switch (args[0])
         return LinkLod.Run(args.Skip(1).TakeWhile(a => !a.StartsWith("--")).ToList(),
             args.Select((a, i) => (a, i)).Where(x => x.a == "--lod" && x.i + 1 < args.Length).Select(x => args[x.i + 1]).ToList(),
             Option("--out")!);
+    case "disable-refs" when args.Length >= 2 && Option("--ids") != null && Option("--out") != null:
+        return DisableRefs.Run(args[1], Option("--ids")!, Option("--out")!);
     case "drop-plugin" when Option("--mo2") != null && Option("--entries") != null && Option("--out") != null:
         return DropPlugin.Run(LoadMo2()!, Option("--entries")!, Option("--out")!);
     default:
