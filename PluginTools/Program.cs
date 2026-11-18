@@ -66,9 +66,10 @@ const string Usage = """
         Read-only. Writes every weapon the active plugins define (winning version): name, ammo, fire flags,
         animation type, keywords, models and each object template's parts with their models and attach points.
 
-    plugin_tools link-lod <master> [<master> ...] --lod <folder> [--lod <folder> ...] --out <file.esp>
-        Overrides every static of the masters whose model has <model>_lod.nif under a LOD folder's meshes\
-        with the Has Distant LOD flag and that model on LOD levels 0-2, for object LOD generation.
+    plugin_tools link-lod <plugin> [<plugin> ...] --lod <folder> [--lod <folder> ...] --out <file.esp>
+        Overrides every static whose model has <model>_lod.nif under a LOD folder's meshes\ with the Has
+        Distant LOD flag and that model on LOD levels 0-2, for object LOD generation. Plugins in load order:
+        each static is copied from its last version among them. Load the output after all of them.
 
     Without --profile, the profile selected in ModOrganizer.ini is used.
     """;
