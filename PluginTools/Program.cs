@@ -52,6 +52,11 @@ const string Usage = """
         The same for armor and clothing: each piece joins the vanilla lists of what it covers (piecemeal
         torso, arms, legs, helmets, suits, underarmor, clothes, face gear). Place the patch after <plugin>.
 
+    plugin_tools faction-gear --mo2 <instance folder> [--profile <name>] --before <plugin> --factions <factions.json> --weapon-rules <rules.json> --out <file.esp> --report <file.txt>
+        After the distributions: every NPC inventory and outfit keeps only the generated lists' mod items its factions
+        may carry (copies of its lists down to them); vendors and loot keep every item. Extra outputs <out>_2.esp ...
+        when masters or records run out. Place the outputs directly before <plugin>.
+
     plugin_tools drop-plugin --mo2 <instance folder> [--profile <name>] --entries <entries.json> --out <file.esp>
         Writes the listed records as they would be without the plugin each entry names: records it adds
         are disabled, records it overrides and wins get the latest other version. Gives an area to one of
@@ -139,6 +144,8 @@ switch (args[0])
         return ArmorDistribution.Run(LoadMo2()!, Option("--after")!, Option("--rules")!, Option("--out")!, Option("--report")!);
     case "distribute-weapons" when Option("--mo2") != null && Option("--after") != null && Option("--rules") != null && Option("--out") != null && Option("--report") != null:
         return WeaponDistribution.Run(LoadMo2()!, Option("--after")!, Option("--rules")!, Option("--out")!, Option("--report")!);
+    case "faction-gear" when Option("--mo2") != null && Option("--before") != null && Option("--factions") != null && Option("--weapon-rules") != null && Option("--out") != null && Option("--report") != null:
+        return FactionFilter.Run(LoadMo2()!, Option("--before")!, Option("--factions")!, Option("--weapon-rules")!, Option("--out")!, Option("--report")!);
     case "swap-weapons" when Option("--mo2") != null && Option("--map") != null && Option("--out") != null && Option("--report") != null:
         return WeaponSwap.Run(LoadMo2()!, Option("--map")!, Option("--out")!, Option("--report")!);
     case "npc-gear" when Option("--mo2") != null && Option("--out") != null:

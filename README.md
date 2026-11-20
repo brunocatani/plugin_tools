@@ -135,10 +135,22 @@ Random parts carry the player level from which the engine may pick each one, as 
 ### npc-gear
 
 ```text
-plugin_tools npc-gear --mo2 <instance folder> [--profile <name>] --out <file.json>
+plugin_tools npc-gear --mo2 <instance folder> [--profile <name>] --out <file.json> [--trace <list EditorID>]
 ```
 
-Read-only. Every faction with the weapons and armor its NPCs can spawn with in the final load order: an NPC's factions and inventory come from its template actors when its template flags say so (every entry of a leveled NPC list), its inventory is its items and default outfit, expanded through leveled item lists. Each item carries its plugin and whether a list defined by an ITC plugin (a distribution pool) put it there.
+Read-only. Every faction with the weapons and armor its NPCs can spawn with in the final load order: an NPC's factions and inventory come from its template actors when its template flags say so, its inventory is its items and default outfit, expanded through outfits and leveled item lists. A leveled NPC list gives each entry's factions and gear separately; an NPC taking its factions from one leveled template and its inventory from another gets every combination, marked unpaired. Each item carries its plugin and whether a list defined by an ITC plugin (a distribution pool) put it there. `<file>.lists.json` gives every leveled list and outfit the factions that reach it; `--trace` prints every NPC reaching one list.
+
+### faction-gear
+
+```text
+plugin_tools faction-gear --mo2 <instance folder> [--profile <name>] --before <plugin> --factions <factions.json> --weapon-rules <rules.json> --out <file.esp> --report <file.txt>
+```
+
+Runs after `distribute-weapons` and `distribute-armor`, whose generated lists hang under the vanilla type lists every faction shares. Every item in a generated list gets a tag: its faction brand when its name, editor ID or plugin matches one of the file's `brands` (name first), else its kind: a gun takes the kind of the anchor whose pools hold it (`weaponKinds`, anchors from the weapon rules), an armor piece is military or scavenged when its name matches `armorMilitary` or `armorScavenged`, else civilian.
+
+An NPC belongs to the first of the file's `groups` (in order) that one of its factions matches by editor ID, else to "other" (`otherAllow`). Every NPC inventory and outfit the NPCs use gets the tags of its main group: the group most of the NPCs using it belong to, counting only NPCs whose factions and gear come from the same actor or template entry. A tie keeps only what the tied groups all allow. Each inventory and outfit then points to copies of its lists down to the generated ones, keeping only items of its tags; vanilla items stay, and lists nothing filters stay shared. Vendors, containers and loot are no NPC inventory, so they keep every item.
+
+The outputs are light plugins: `<out>`, then `<out>_2.esp` and on when masters (230) or records (4000) run out; an earlier run's extra outputs are deleted. Place them directly before `<plugin>`. The report gives the number of items per tag, the inventories and outfits per group and tag set, and every inventory or outfit several groups share with their NPC counts.
 
 ### distribute-armor
 
