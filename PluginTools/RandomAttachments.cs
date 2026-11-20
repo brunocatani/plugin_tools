@@ -16,13 +16,16 @@ namespace PluginTools;
 /// same round as the part the template names, so a gun keeps its authored round and Flying BRICKS patch. Legendary
 /// parts never join, and cosmetic slots only mix the looks the gun's templates use. The overrides and collections are written to chunked light plugins whose masters stay under the
 /// 254 limit.
+///
+/// Every part of a collection carries the player level from which the engine may pick it, the way the base game's own
+/// collections do (PartLevels). Collections of other mods that leave every part at level 0 ("Randomized Attachment
+/// Packed Vanilla Guns") are overridden with the same levels, so a level 1 raider does not carry a magnum receiver.
 /// </summary>
 internal static class RandomAttachments
 {
     private const int MasterLimit = 230;
     // new light plugin records run from 0x800 to 0xFFF
     private const int MaxNewRecords = 2000;
-    private const int ModCollectionFlag = 0x80;
     private static readonly Regex Legendary = new("(?i)legendary");
     // A look (paint, material, skin, decals) is a named variant's identity: those slots only mix the looks the gun's own
     // templates already use, never every craftable finish.
@@ -31,12 +34,15 @@ internal static class RandomAttachments
     // one slot of one template that becomes a collection: its choices and attach point
     private sealed record Swap(int Template, int Include, string Key);
 
-    private sealed record Plan(IWeaponGetter Gun, List<Swap> Swaps, Dictionary<string, (FormKey AttachPoint, List<FormKey> Choices)> Collections);
+    private sealed record Plan(IWeaponGetter Gun, List<Swap> Swaps, Dictionary<string, (FormKey AttachPoint, List<FormKey> Choices)> Collections,
+        HashSet<FormKey> Stock);
 
     public static List<Fallout4Mod> Build(IReadOnlyCollection<IWeaponGetter> guns, ILinkCache cache, IReadOnlyList<IFallout4ModDisposableGetter> mods,
                                           IEnumerable<IConstructibleObjectGetter> recipes, string stem, List<string> report)
     {
-        var crafted = recipes.Select(r => r.CreatedObject.FormKey).Where(f => !f.IsNull).ToHashSet();
+        var recipeList = recipes.ToList();
+        var crafted = recipeList.Select(r => r.CreatedObject.FormKey).Where(f => !f.IsNull).ToHashSet();
+        var levels = new PartLevels(cache, mods, recipeList, report);
         var ownParts = mods.ToDictionary(m => m.ModKey,
             m => m.ObjectModifications.OfType<IWeaponModificationGetter>().Where(o => o.FormKey.ModKey == m.ModKey).Select(o => o.FormKey).ToList());
 
@@ -64,7 +70,10 @@ internal static class RandomAttachments
                 .ToList();
             var bySlot = candidates.GroupBy(p => p.AttachPoint.FormKey).ToDictionary(g => g.Key, g => g.ToList());
 
-            var plan = new Plan(gun, new List<Swap>(), new Dictionary<string, (FormKey, List<FormKey>)>());
+            // the stock parts: the default template's (the first template when none is marked default)
+            var stockTemplate = gun.ObjectTemplates.FirstOrDefault(t => t.Default) ?? gun.ObjectTemplates[0];
+            var plan = new Plan(gun, new List<Swap>(), new Dictionary<string, (FormKey, List<FormKey>)>(),
+                stockTemplate.Includes.Select(i => i.Mod.FormKey).ToHashSet());
             for (var t = 0; t < gun.ObjectTemplates.Count; t++)
             {
                 var includes = gun.ObjectTemplates[t].Includes;
@@ -96,6 +105,7 @@ internal static class RandomAttachments
         // new records under the light plugin range
         var order = mods.Select((m, i) => (m.ModKey, i)).ToDictionary(x => x.ModKey, x => x.i);
         var outputs = new List<Fallout4Mod>();
+        var outMasters = new List<HashSet<ModKey>>();
         var chunkMasters = new HashSet<ModKey>();
         var chunkRecords = 0;
         foreach (var byPlugin in plans.GroupBy(p => p.Gun.FormKey.ModKey).OrderBy(g => order[g.Key]))
@@ -110,6 +120,7 @@ internal static class RandomAttachments
                 next.ModHeader.Author = "plugin_tools distribute-weapons";
                 outputs.Add(next);
                 chunkMasters = new HashSet<ModKey>();
+                outMasters.Add(chunkMasters);
                 chunkRecords = 0;
             }
             chunkMasters.UnionWith(masters);
@@ -128,14 +139,15 @@ internal static class RandomAttachments
                     // part and everything attached to it, leaving an invisible gun with the base name. Written raw:
                     // Mutagen 0.53.1's MajorFlag.ModCollection is 0x40, while the Creation Kit's collections (vanilla
                     // randomizer, weapon mods' own modcol records) carry 0x80.
+                    var minimum = levels.For(choices, plan.Stock);
                     var collection = new WeaponModification(output.GetNextFormKey(), Fallout4Release.Fallout4)
                     {
-                        MajorRecordFlagsRaw = ModCollectionFlag,
+                        MajorRecordFlagsRaw = PartLevels.ModCollectionFlag,
                         EditorID = $"ITC_RandomParts_{Regex.Replace(plan.Gun.EditorID ?? plan.Gun.FormKey.ID.ToString("X6"), "[^A-Za-z0-9_]", "")}_{++n}",
                         AttachPoint = attachPoint.ToLink<IKeywordGetter>(),
-                        Includes = choices.Select(c => new ObjectModInclude
+                        Includes = choices.Select((c, k) => new ObjectModInclude
                         {
-                            Mod = c.ToLink<IAObjectModificationGetter>(), MinimumLevel = 0, Optional = false, DoNotUseAll = true,
+                            Mod = c.ToLink<IAObjectModificationGetter>(), MinimumLevel = minimum[k], Optional = false, DoNotUseAll = true,
                         }).ToExtendedList(),
                     };
                     output.ObjectModifications.Add(collection);
@@ -150,6 +162,44 @@ internal static class RandomAttachments
                 }
             }
         }
+
+        // 4. other mods' collections that leave every part at level 0 ("Randomized Attachment Packed Vanilla Guns") get
+        // the same part levels, in the first output whose masters stay under the limit; the guns using them keep their
+        // templates
+        var seen = new HashSet<FormKey>();
+        var levelled = 0;
+        var none = new HashSet<FormKey>();
+        foreach (var key in mods.SelectMany(m => m.Weapons).Select(w => w.FormKey).Distinct().ToList())
+        {
+            if (!cache.TryResolve<IWeaponGetter>(key, out var gun) || gun.ObjectTemplates == null)
+                continue;
+            foreach (var include in gun.ObjectTemplates.SelectMany(t => t.Includes))
+            {
+                var fk = include.Mod.FormKey;
+                if (!seen.Add(fk) || PartLevels.IsBase(fk.ModKey) || !cache.TryResolve<IAObjectModificationGetter>(fk, out var col)
+                    || (col.MajorRecordFlagsRaw & PartLevels.ModCollectionFlag) == 0 || col.Includes.Count < 2
+                    || col.Includes.Any(i => i.MinimumLevel != 0))
+                    continue;
+                var masters = col.Includes.Select(i => i.Mod.FormKey.ModKey).Append(col.FormKey.ModKey)
+                    .Concat(col.EnumerateFormLinks().Select(l => l.FormKey.ModKey)).Where(k => !k.IsNull).ToHashSet();
+                var slot = outMasters.FindIndex(m => m.Union(masters).Count() <= MasterLimit);
+                if (slot < 0)
+                {
+                    outputs.Add(new Fallout4Mod(ModKey.FromFileName($"{stem}_Random{outputs.Count + 1}.esp"), Fallout4Release.Fallout4)
+                        { IsSmallMaster = true, ModHeader = { Author = "plugin_tools distribute-weapons" } });
+                    outMasters.Add(new HashSet<ModKey>());
+                    slot = outputs.Count - 1;
+                }
+                outMasters[slot].UnionWith(masters);
+                var copy = outputs[slot].ObjectModifications.GetOrAddAsOverride(col);
+                var minimum = levels.For(copy.Includes.Select(i => i.Mod.FormKey).ToList(), none);
+                for (var k = 0; k < copy.Includes.Count; k++)
+                    copy.Includes[k].MinimumLevel = minimum[k];
+                levelled++;
+                report.Add($"PARTLEVEL {col.FormKey.ModKey} {col.EditorID}: " + string.Join(", ", copy.Includes.Select(i => i.MinimumLevel)));
+            }
+        }
+        report.Add($"PARTLEVEL other mods' collections given part levels: {levelled}");
         return outputs;
     }
 }

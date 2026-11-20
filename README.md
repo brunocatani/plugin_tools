@@ -130,6 +130,16 @@ Replaces the distribution of every weapon mod that loads up to `--after` with on
 
 A plugin holds at most 254 masters, so the pools, the quest overrides and the random-part guns are split into numbered `_Pools`, `_InjectorsOff` and `_Random` plugins next to `--out`. Load them right after `--after`: the pools first, then the quest plugins, then `--out`, then the `_Random` plugins. The rules file names the skipped plugins and editor-ID patterns, the round patterns, the anchors, the lists with broken guns, the Flying BRICKS patch folder and per-gun or per-plugin overrides. The report lists each gun's anchor, level, damage and round, every list changed and every script removed.
 
+Random parts carry the player level from which the engine may pick each one, as the base game's own collections do: a part the base game's collections use keeps the lowest level they give it, any other part takes the median level of the base game's parts whose recipe needs the same perk rank (Gun Nut 2, Science 3, ...), and the gun's stock parts spawn from level 0. Collections of other mods that leave every part at level 0 (Randomized Attachment Packed Vanilla Guns) are overridden with the same levels. The report's `PARTLEVEL` lines give the levels per rank and every collection overridden.
+
+### npc-gear
+
+```text
+plugin_tools npc-gear --mo2 <instance folder> [--profile <name>] --out <file.json>
+```
+
+Read-only. Every faction with the weapons and armor its NPCs can spawn with in the final load order: an NPC's factions and inventory come from its template actors when its template flags say so (every entry of a leveled NPC list), its inventory is its items and default outfit, expanded through leveled item lists. Each item carries its plugin and whether a list defined by an ITC plugin (a distribution pool) put it there.
+
 ### distribute-armor
 
 ```text

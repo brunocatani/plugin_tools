@@ -75,6 +75,10 @@ const string Usage = """
         Overrides the master's placed objects listed by object ID (hex, one per line) as Initially Disabled
         and moved 30000 units down: the safe way to remove references a converted mod deleted.
 
+    plugin_tools npc-gear --mo2 <instance folder> [--profile <name>] --out <file.json>
+        Read-only. Every faction with the weapons and armor its NPCs can spawn with (through templates, outfits and
+        leveled lists), each item with its plugin and whether a generated ITC list put it there.
+
     Without --profile, the profile selected in ModOrganizer.ini is used.
     """;
 
@@ -137,6 +141,8 @@ switch (args[0])
         return WeaponDistribution.Run(LoadMo2()!, Option("--after")!, Option("--rules")!, Option("--out")!, Option("--report")!);
     case "swap-weapons" when Option("--mo2") != null && Option("--map") != null && Option("--out") != null && Option("--report") != null:
         return WeaponSwap.Run(LoadMo2()!, Option("--map")!, Option("--out")!, Option("--report")!);
+    case "npc-gear" when Option("--mo2") != null && Option("--out") != null:
+        return NpcGear.Run(LoadMo2()!, Option("--out")!);
     case "dump-weapons" when Option("--mo2") != null && Option("--out") != null:
         return WeaponDump.Run(LoadMo2()!, Option("--out")!);
     case "link-lod" when args.Length >= 2 && Option("--lod") != null && Option("--out") != null:

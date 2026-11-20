@@ -1,0 +1,171 @@
+using System.Text.Json;
+using Mutagen.Bethesda;
+using Mutagen.Bethesda.Fallout4;
+using Mutagen.Bethesda.Plugins;
+using Mutagen.Bethesda.Plugins.Cache;
+using Mutagen.Bethesda.Plugins.Order;
+using Mutagen.Bethesda.Plugins.Records;
+
+namespace PluginTools;
+
+/// <summary>
+/// Read-only. Which weapons and armor each faction's NPCs can spawn with in the profile's final load order. An NPC's
+/// factions and inventory come from its template actors when its "use template" flags say so (through leveled NPC
+/// lists, every entry); its inventory is its items and default outfit, expanded through leveled item lists. Each item
+/// a faction reaches is written with the plugin that defines it and whether one of the generated ITC lists (plugins
+/// named ITC_...) put it there.
+/// </summary>
+public static class NpcGear
+{
+    private sealed record Gear(HashSet<FormKey> All, HashSet<FormKey> ViaItc);
+
+    public static int Run(Mo2Profile mo2, string outPath)
+    {
+        var missing = mo2.LoadOrder.Where(n => mo2.Resolve(n) == null).ToList();
+        if (missing.Count > 0)
+        {
+            Console.WriteLine("active plugins not found in any enabled mod or the game Data folder: " + string.Join(", ", missing));
+            return 2;
+        }
+        var mods = new List<IFallout4ModDisposableGetter>();
+        try
+        {
+            foreach (var n in mo2.LoadOrder)
+                mods.Add(Fallout4Mod.CreateFromBinaryOverlay(new ModPath(mo2.Resolve(n)!), Fallout4Release.Fallout4));
+            var loadOrder = new LoadOrder<IModListingGetter<IFallout4ModGetter>>(mods.Select(m => new ModListing<IFallout4ModGetter>(m, true)));
+            var cache = loadOrder.ToImmutableLinkCache<IFallout4Mod, IFallout4ModGetter>();
+            static bool Itc(FormKey k) => k.ModKey.FileName.String.StartsWith("ITC_", StringComparison.OrdinalIgnoreCase);
+
+            // leaves of a leveled list, outfit or item: weapons and armor
+            var listMemo = new Dictionary<FormKey, Gear>();
+            Gear Expand(FormKey key, HashSet<FormKey> stack)
+            {
+                if (listMemo.TryGetValue(key, out var done))
+                    return done;
+                var gear = new Gear(new HashSet<FormKey>(), new HashSet<FormKey>());
+                if (!stack.Add(key))
+                    return gear;
+                if (cache.TryResolve<ILeveledItemGetter>(key, out var list))
+                {
+                    // what a list defined by an ITC plugin (a distribution pool) reaches counts as the distribution's
+                    foreach (var e in list.Entries ?? Array.Empty<ILeveledItemEntryGetter>())
+                    {
+                        var r = e.Data?.Reference.FormKey ?? FormKey.Null;
+                        if (r.IsNull)
+                            continue;
+                        var sub = Expand(r, stack);
+                        gear.All.UnionWith(sub.All);
+                        gear.ViaItc.UnionWith(Itc(r) ? sub.All : sub.ViaItc);
+                    }
+                }
+                else if (cache.TryResolve<IOutfitGetter>(key, out var outfit))
+                {
+                    foreach (var i in outfit.Items ?? Array.Empty<IFormLinkGetter<IOutfitTargetGetter>>())
+                    {
+                        var sub = Expand(i.FormKey, stack);
+                        gear.All.UnionWith(sub.All);
+                        gear.ViaItc.UnionWith(sub.ViaItc);
+                    }
+                }
+                else if (cache.TryResolve<IWeaponGetter>(key, out _) || cache.TryResolve<IArmorGetter>(key, out _))
+                    gear.All.Add(key);
+                stack.Remove(key);
+                listMemo[key] = gear;
+                return gear;
+            }
+
+            // an NPC's factions and gear, through templates; a leveled NPC list is the union of its entries
+            var npcMemo = new Dictionary<FormKey, (HashSet<FormKey> Factions, Gear Gear)>();
+            (HashSet<FormKey> Factions, Gear Gear) Actor(FormKey key, HashSet<FormKey> stack)
+            {
+                if (npcMemo.TryGetValue(key, out var done))
+                    return done;
+                var result = (Factions: new HashSet<FormKey>(), Gear: new Gear(new HashSet<FormKey>(), new HashSet<FormKey>()));
+                if (!stack.Add(key))
+                    return result;
+                if (cache.TryResolve<ILeveledNpcGetter>(key, out var lvln))
+                {
+                    foreach (var e in lvln.Entries ?? Array.Empty<ILeveledNpcEntryGetter>())
+                    {
+                        var r = e.Data?.Reference.FormKey ?? FormKey.Null;
+                        if (r.IsNull)
+                            continue;
+                        var sub = Actor(r, stack);
+                        result.Factions.UnionWith(sub.Factions);
+                        result.Gear.All.UnionWith(sub.Gear.All);
+                        result.Gear.ViaItc.UnionWith(sub.Gear.ViaItc);
+                    }
+                }
+                else if (cache.TryResolve<INpcGetter>(key, out var npc))
+                {
+                    var flags = npc.UseTemplateActors;
+                    FormKey TemplateFor(Func<ITemplateActorsGetter, IFormLinkGetter<INpcSpawnGetter>> pick) =>
+                        npc.TemplateActors != null && !pick(npc.TemplateActors).IsNull ? pick(npc.TemplateActors).FormKey : npc.DefaultTemplate.FormKey;
+                    if (flags.HasFlag(Npc.TemplateActorType.Factions) && !TemplateFor(t => t.FactionsTemplate).IsNull)
+                        result.Factions.UnionWith(Actor(TemplateFor(t => t.FactionsTemplate), stack).Factions);
+                    else
+                        result.Factions.UnionWith(npc.Factions.Select(f => f.Faction.FormKey));
+                    if (flags.HasFlag(Npc.TemplateActorType.Inventory) && !TemplateFor(t => t.InventoryTemplate).IsNull)
+                    {
+                        var sub = Actor(TemplateFor(t => t.InventoryTemplate), stack).Gear;
+                        result.Gear.All.UnionWith(sub.All);
+                        result.Gear.ViaItc.UnionWith(sub.ViaItc);
+                    }
+                    else
+                    {
+                        var sources = (npc.Items ?? Array.Empty<IContainerEntryGetter>()).Select(i => i.Item.Item.FormKey).ToList();
+                        if (!npc.DefaultOutfit.IsNull)
+                            sources.Add(npc.DefaultOutfit.FormKey);
+                        foreach (var s in sources)
+                        {
+                            var sub = Expand(s, new HashSet<FormKey>());
+                            result.Gear.All.UnionWith(sub.All);
+                            result.Gear.ViaItc.UnionWith(sub.ViaItc);
+                        }
+                    }
+                }
+                stack.Remove(key);
+                npcMemo[key] = result;
+                return result;
+            }
+
+            // faction -> items, with the NPCs that bring them
+            var byFaction = new Dictionary<FormKey, (HashSet<FormKey> Npcs, Dictionary<FormKey, bool> Items)>();
+            var npcs = loadOrder.PriorityOrder.Npc().WinningOverrides().ToList();
+            foreach (var npc in npcs)
+            {
+                var (factions, gear) = Actor(npc.FormKey, new HashSet<FormKey>());
+                foreach (var f in factions)
+                {
+                    if (!byFaction.TryGetValue(f, out var entry))
+                        byFaction[f] = entry = (new HashSet<FormKey>(), new Dictionary<FormKey, bool>());
+                    entry.Npcs.Add(npc.FormKey);
+                    foreach (var item in gear.All)
+                        entry.Items[item] = (entry.Items.TryGetValue(item, out var via) && via) || gear.ViaItc.Contains(item);
+                }
+            }
+
+            string Name(FormKey k) => cache.TryResolve<IWeaponGetter>(k, out var w) ? w.Name?.String ?? ""
+                : cache.TryResolve<IArmorGetter>(k, out var a) ? a.Name?.String ?? "" : "";
+            string Edid(FormKey k) => cache.TryResolve<IMajorRecordGetter>(k, out var r) ? r.EditorID ?? "" : "";
+            var output = byFaction.Select(kv => new
+            {
+                faction = Edid(kv.Key), form = kv.Key.ToString(), npcs = kv.Value.Npcs.Count,
+                items = kv.Value.Items.Select(i => new
+                {
+                    form = i.Key.ToString(), plugin = i.Key.ModKey.FileName.String, edid = Edid(i.Key), name = Name(i.Key),
+                    kind = cache.TryResolve<IWeaponGetter>(i.Key, out _) ? "weapon" : "armor", viaItc = i.Value,
+                }).OrderBy(i => i.plugin).ThenBy(i => i.name).ToList(),
+            }).OrderBy(f => f.faction).ToList();
+            Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(outPath))!);
+            File.WriteAllText(outPath, JsonSerializer.Serialize(output, new JsonSerializerOptions { WriteIndented = true }));
+            Console.WriteLine($"{npcs.Count} NPCs, {output.Count} factions -> {outPath}");
+            return 0;
+        }
+        finally
+        {
+            foreach (var m in mods)
+                m.Dispose();
+        }
+    }
+}
