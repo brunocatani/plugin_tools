@@ -35,7 +35,7 @@ public static class NpcGear
             string Edid(FormKey k) => cache.TryResolve<IMajorRecordGetter>(k, out var r) ? r.EditorID ?? "" : "";
 
             // faction -> items, with the NPCs that bring them; container -> factions
-            var byFaction = new Dictionary<FormKey, (HashSet<FormKey> Npcs, Dictionary<FormKey, bool> Items)>();
+            var byFaction = new Dictionary<FormKey, (HashSet<FormKey> Npcs, Dictionary<FormKey, bool> Items, HashSet<FormKey> Paired)>();
             var byContainer = new Dictionary<FormKey, HashSet<FormKey>>();
             var npcs = loadOrder.PriorityOrder.Npc().WinningOverrides().ToList();
             foreach (var npc in npcs)
@@ -53,10 +53,14 @@ public static class NpcGear
                     foreach (var f in factions)
                     {
                         if (!byFaction.TryGetValue(f, out var entry))
-                            byFaction[f] = entry = (new HashSet<FormKey>(), new Dictionary<FormKey, bool>());
+                            byFaction[f] = entry = (new HashSet<FormKey>(), new Dictionary<FormKey, bool>(), new HashSet<FormKey>());
                         entry.Npcs.Add(npc.FormKey);
                         foreach (var item in gear.All)
+                        {
                             entry.Items[item] = (entry.Items.TryGetValue(item, out var via) && via) || gear.ViaItc.Contains(item);
+                            if (paired)
+                                entry.Paired.Add(item);
+                        }
                     }
                 }
 
@@ -69,6 +73,7 @@ public static class NpcGear
                 {
                     form = i.Key.ToString(), plugin = i.Key.ModKey.FileName.String, edid = Edid(i.Key), name = Name(i.Key),
                     kind = cache.TryResolve<IWeaponGetter>(i.Key, out _) ? "weapon" : "armor", viaItc = i.Value,
+                    paired = kv.Value.Paired.Contains(i.Key),
                 }).OrderBy(i => i.plugin).ThenBy(i => i.name).ToList(),
             }).OrderBy(f => f.faction).ToList();
             List<string> Entries(FormKey k) =>
