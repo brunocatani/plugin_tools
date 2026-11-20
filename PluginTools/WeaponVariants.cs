@@ -18,10 +18,16 @@ namespace PluginTools;
 /// the template lacks is added). A weapon mod's level-gated part kits (the R91 kits of the G3 R91 expansion) become a
 /// gun that spawns as that weapon, which a weapon swap can then hand out. The output's Flying BRICKS patch file gives
 /// each variant the base gun's caliber.
+/// A variant can also bring its own object mods (<c>mods</c>), which its parts name as <c>@EditorID</c>: a copy of a
+/// part with another model (a body whose mesh has the connect points the variant's parts need, when an overhaul
+/// replaced that part's mesh with one that lacks them), or a new part collection with its own picks and levels (when
+/// an overhaul reused some of a kit's records as other parts).
 /// </summary>
 public static class WeaponVariants
 {
-    private sealed record Spec(string Base, string EditorId, string Name, List<string> Parts, string Caliber, string? Note);
+    private sealed record Pick(string Mod, byte Level);
+    private sealed record NewMod(string EditorId, string? Copy, string? Model, List<Pick>? Picks);
+    private sealed record Spec(string Base, string EditorId, string Name, List<string> Parts, string Caliber, string? Note, List<NewMod>? Mods);
 
     public static int Run(Mo2Profile mo2, string specPath, string outPath)
     {
@@ -66,11 +72,61 @@ public static class WeaponVariants
                     Console.WriteLine($"{spec.EditorId}: {origin.EditorID} has no object template");
                     return 2;
                 }
-                var parts = spec.Parts.Select(p => FormKey.Factory(p)).ToList();
+                // the weapon takes its ID before its own mods, so the ID a weapon swap names does not move when mods
+                // are added
+                var weaponKey = patch.GetNextFormKey();
+                // the variant's own object mods: their attach points are known here, the cache cannot resolve them
+                var own = new Dictionary<string, (FormKey Key, FormKey AttachPoint)>();
+                foreach (var m in spec.Mods ?? new List<NewMod>())
+                {
+                    WeaponModification made;
+                    if (m.Copy != null)
+                    {
+                        if (!cache.TryResolve<IWeaponModificationGetter>(FormKey.Factory(m.Copy), out var source))
+                        {
+                            Console.WriteLine($"{spec.EditorId}: {m.EditorId} copies {m.Copy}, which is not a weapon mod in the load order");
+                            return 2;
+                        }
+                        made = source.Duplicate(patch.GetNextFormKey());
+                        if (m.Model != null)
+                            made.Model = new Model { File = m.Model };
+                    }
+                    else if (m.Picks is { Count: > 0 })
+                    {
+                        var points = m.Picks.Select(p => AttachPoint(FormKey.Factory(p.Mod))).Distinct().ToList();
+                        if (points.Count != 1 || points[0].IsNull)
+                        {
+                            Console.WriteLine($"{spec.EditorId}: the picks of {m.EditorId} must be weapon mods on one attach point: "
+                                              + string.Join(", ", m.Picks.Select(p => cache.TryResolve<IMajorRecordGetter>(FormKey.Factory(p.Mod), out var r) ? $"{r.EditorID} on {AttachPoint(r.FormKey)}" : $"{p.Mod} not found")));
+                            return 2;
+                        }
+                        // flag 0x80 keeps the picked part when the gun is loaded from a save (RandomAttachments.cs)
+                        made = new WeaponModification(patch.GetNextFormKey(), Fallout4Release.Fallout4)
+                        {
+                            MajorRecordFlagsRaw = PartLevels.ModCollectionFlag,
+                            AttachPoint = points[0].ToLink<IKeywordGetter>(),
+                            Includes = m.Picks.Select(p => new ObjectModInclude
+                            {
+                                Mod = FormKey.Factory(p.Mod).ToLink<IAObjectModificationGetter>(), MinimumLevel = p.Level, Optional = false, DoNotUseAll = true,
+                            }).ToExtendedList(),
+                        };
+                    }
+                    else
+                    {
+                        Console.WriteLine($"{spec.EditorId}: {m.EditorId} needs either copy or picks");
+                        return 2;
+                    }
+                    made.EditorID = m.EditorId;
+                    patch.ObjectModifications.Add(made);
+                    own["@" + m.EditorId] = (made.FormKey, made.AttachPoint.FormKey);
+                }
+
+                var parts = spec.Parts.Select(p => own.TryGetValue(p, out var o) ? o.Key : FormKey.Factory(p)).ToList();
+                var ownPoints = own.Values.ToDictionary(v => v.Key, v => v.AttachPoint);
                 var byPoint = new Dictionary<FormKey, FormKey>();
                 foreach (var p in parts)
                 {
-                    var ap = AttachPoint(p);
+                    var ap = ownPoints.TryGetValue(p, out var o) ? o : AttachPoint(p);
                     if (ap.IsNull)
                     {
                         Console.WriteLine($"{spec.EditorId}: part {p} is not a weapon mod with an attach point ("
@@ -96,15 +152,17 @@ public static class WeaponVariants
                 foreach (var (ap, part) in byPoint.Where(kv => !filled.Contains(kv.Key)))
                     copy.Includes.Add(new ObjectTemplateInclude { Mod = part.ToLink<IAObjectModificationGetter>(), Optional = false, DontUseAll = true });
 
-                var weapon = winner.Duplicate(patch.GetNextFormKey());
+                var weapon = winner.Duplicate(weaponKey);
                 weapon.EditorID = spec.EditorId;
                 weapon.Name = spec.Name;
                 weapon.ObjectTemplates = new ExtendedList<ObjectTemplate<Weapon.Property>> { copy };
                 patch.Weapons.Add(weapon);
                 toml.AppendLine().AppendLine("[[weapon]]").AppendLine($"id = \"{weapon.FormKey.ID:X6}\"")
                     .AppendLine($"caliber = \"{spec.Caliber}\"").AppendLine($"name = \"{spec.EditorId}\"");
+                var ownNames = own.ToDictionary(kv => kv.Value.Key, kv => kv.Key.TrimStart('@'));
                 Console.WriteLine($"{spec.EditorId} [{weapon.FormKey}] from {winner.EditorID}: "
-                                  + string.Join(", ", copy.Includes.Select(i => cache.TryResolve<IMajorRecordGetter>(i.Mod.FormKey, out var r) ? r.EditorID : i.Mod.FormKey.ToString())));
+                                  + string.Join(", ", copy.Includes.Select(i => ownNames.TryGetValue(i.Mod.FormKey, out var on) ? on
+                                      : cache.TryResolve<IMajorRecordGetter>(i.Mod.FormKey, out var r) ? r.EditorID : i.Mod.FormKey.ToString())));
             }
             var dir = Path.GetDirectoryName(Path.GetFullPath(outPath))!;
             Directory.CreateDirectory(dir);
@@ -112,7 +170,7 @@ public static class WeaponVariants
             var fb = Path.Combine(dir, "F4SE", "Plugins", "Flying_BRICKS", "Patches");
             Directory.CreateDirectory(fb);
             File.WriteAllText(Path.Combine(fb, outName + ".toml"), toml.ToString());
-            Console.WriteLine($"written {outPath} ({patch.Weapons.Count} weapons, {PluginHeader.Masters(outPath).Count} masters) and its Flying BRICKS patch file");
+            Console.WriteLine($"written {outPath} ({patch.Weapons.Count} weapons, {patch.ObjectModifications.Count} object mods, {PluginHeader.Masters(outPath).Count} masters) and its Flying BRICKS patch file");
             return 0;
         }
         finally
