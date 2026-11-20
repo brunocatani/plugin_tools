@@ -67,6 +67,11 @@ const string Usage = """
         containers and placed objects. Map entries: {"from", "to", "scope": "all" | "f34"}. Place the patch
         after every plugin that edits those records.
 
+    plugin_tools weapon-variants --mo2 <instance folder> [--profile <name>] --spec <variants.json> --out <file.esp>
+        New guns built from an existing gun and a set of its parts (a weapon mod's part kits): each spec entry is
+        {"base", "editorId", "name", "parts": [part or kit IDs], "caliber"}; the base plugin's default template gets
+        those parts at their attach points. Writes the Flying BRICKS patch file for them next to the plugin.
+
     plugin_tools dump-weapons --mo2 <instance folder> [--profile <name>] --out <file.json>
         Read-only. Writes every weapon the active plugins define (winning version): name, ammo, fire flags,
         animation type, keywords, models and each object template's parts with their models and attach points.
@@ -150,6 +155,8 @@ switch (args[0])
         return WeaponSwap.Run(LoadMo2()!, Option("--map")!, Option("--out")!, Option("--report")!);
     case "npc-gear" when Option("--mo2") != null && Option("--out") != null:
         return NpcGear.Run(LoadMo2()!, Option("--out")!, Option("--trace"));
+    case "weapon-variants" when Option("--mo2") != null && Option("--spec") != null && Option("--out") != null:
+        return WeaponVariants.Run(LoadMo2()!, Option("--spec")!, Option("--out")!);
     case "dump-weapons" when Option("--mo2") != null && Option("--out") != null:
         return WeaponDump.Run(LoadMo2()!, Option("--out")!);
     case "link-lod" when args.Length >= 2 && Option("--lod") != null && Option("--out") != null:

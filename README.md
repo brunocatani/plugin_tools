@@ -140,6 +140,14 @@ plugin_tools npc-gear --mo2 <instance folder> [--profile <name>] --out <file.jso
 
 Read-only. Every faction with the weapons and armor its NPCs can spawn with in the final load order: an NPC's factions and inventory come from its template actors when its template flags say so, its inventory is its items and default outfit, expanded through outfits and leveled item lists. A leveled NPC list gives each entry's factions and gear separately; an NPC taking its factions from one leveled template and its inventory from another gets every combination, marked unpaired. Each item carries its plugin and whether a list defined by an ITC plugin (a distribution pool) put it there. `<file>.lists.json` gives every leveled list and outfit the factions that reach it; `--trace` prints every NPC reaching one list.
 
+### weapon-variants
+
+```text
+plugin_tools weapon-variants --mo2 <instance folder> [--profile <name>] --spec <variants.json> --out <file.esp>
+```
+
+New guns built from an existing gun and a set of its parts, for weapon mods that ship part kits for a variant but no weapon record (the G3 R91 expansion's R91 kits). Each spec entry is `{"base": "<ID:plugin>", "editorId", "name", "parts": ["<ID:plugin>", ...], "caliber"}`. The variant copies the base gun's winning record with its own editor ID and name and one object template: the base plugin's own default template (not a later plugin's random parts), with every include whose attach point one of the parts fills replaced by that part; a part for an attach point the template lacks is added. Part collections read as generic object mods, so the attach point is read from either kind. Writes `F4SE\Plugins\Flying_BRICKS\Patches\<out>.toml` next to the plugin: each variant with its `caliber`.
+
 ### faction-gear
 
 ```text
