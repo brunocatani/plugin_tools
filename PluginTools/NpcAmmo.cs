@@ -89,22 +89,34 @@ public static class NpcAmmo
                         return nested;
                 return null;
             }
-            FormKey RoundOf(IWeaponGetter w)
+            FormKey? TemplateRound(IObjectTemplateGetter<Weapon.Property> template)
             {
-                var template = w.ObjectTemplates?.FirstOrDefault(t => t.Default) ?? w.ObjectTemplates?.FirstOrDefault();
-                foreach (var include in template?.Includes ?? Array.Empty<IObjectTemplateIncludeGetter>())
+                foreach (var include in template.Includes)
                     if (PartRound(include.Mod.FormKey, 0) is { } round)
                         return round;
-                return w.Ammo.FormKey;
+                return null;
             }
+            // A gun spawns from any of its templates, and a vanilla gun's templates fire different rounds (the hunting
+            // rifle: .308, .50, .38, .45), so every round one of them fires is its own; its round for a new list is
+            // the one its default template fires, else the record's.
+            HashSet<FormKey> RoundsOf(IWeaponGetter w)
+            {
+                var rounds = new HashSet<FormKey> { w.Ammo.FormKey };
+                foreach (var t in w.ObjectTemplates ?? Array.Empty<IObjectTemplateGetter<Weapon.Property>>())
+                    if (TemplateRound(t) is { } r)
+                        rounds.Add(r);
+                return rounds;
+            }
+            FormKey RoundOf(IWeaponGetter w) =>
+                w.ObjectTemplates?.FirstOrDefault(t => t.Default) is { } d && TemplateRound(d) is { } r ? r : w.Ammo.FormKey;
 
             var guns = loadOrder.PriorityOrder.Weapon().WinningOverrides()
                 .Where(w => (w.MajorRecordFlagsRaw & 0x4) == 0 && !w.Flags.HasFlag(Weapon.Flag.NotPlayable) && !w.Ammo.IsNull && !w.NpcAddAmmoList.IsNull)
-                .Select(w => (Gun: w, Round: RoundOf(w)))
+                .Select(w => (Gun: w, Round: RoundOf(w), Rounds: RoundsOf(w)))
                 .ToList();
             // for each round, the NPC ammo lists of the guns that fire it and whose list gives it, by how many use each
             var usedFor = new Dictionary<FormKey, Dictionary<FormKey, int>>();
-            foreach (var (w, round) in guns.Where(g => AmmoIn(g.Gun.NpcAddAmmoList.FormKey, new HashSet<FormKey>()).Contains(g.Round)))
+            foreach (var (w, round, _) in guns.Where(g => AmmoIn(g.Gun.NpcAddAmmoList.FormKey, new HashSet<FormKey>()).Contains(g.Round)))
             {
                 var byList = usedFor.GetOrAdd(round);
                 byList[w.NpcAddAmmoList.FormKey] = byList.GetValueOrDefault(w.NpcAddAmmoList.FormKey) + 1;
@@ -114,12 +126,13 @@ public static class NpcAmmo
             patch.ModHeader.Author = "plugin_tools npc-ammo";
             var made = new Dictionary<(FormKey Ammo, FormKey Old), FormKey>();
             var report = new List<string>();
-            foreach (var (w, ammo) in guns.Where(g => !patched.Contains(g.Gun.FormKey)))
+            foreach (var (w, ammo, rounds) in guns.Where(g => !patched.Contains(g.Gun.FormKey)))
             {
                 var old = w.NpcAddAmmoList.FormKey;
-                // a list that gives no ammunition at all means the NPC drops none, which gives no wrong round
+                // a list that gives no ammunition at all means the NPC drops none, which gives no wrong round; one that
+                // gives a round any of the gun's templates fires is the author's choice for a gun of several calibers
                 var gives = AmmoIn(old, new HashSet<FormKey>());
-                if (gives.Count == 0 || gives.Contains(ammo))
+                if (gives.Count == 0 || gives.Overlaps(rounds))
                     continue;
                 var ammoName = cache.TryResolve<IAmmunitionGetter>(ammo, out var a) ? a.EditorID ?? ammo.ToString() : ammo.ToString();
                 FormKey list;
