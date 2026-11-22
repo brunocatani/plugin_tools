@@ -214,16 +214,16 @@ The cells and worldspaces holding the records are copied from their winning vers
 ### swap-weapons
 
 ```text
-plugin_tools swap-weapons --mo2 <instance folder> [--profile <name>] --map <map.json> --out <file.esp> --report <file.txt>
+plugin_tools swap-weapons --mo2 <instance folder> [--profile <name>] --map <map.json> --patches <Flying BRICKS Patches folder> --out <file.esp> --report <file.txt>
 ```
 
 Puts modded weapons in place of others wherever the load order hands them out: the winning leveled item lists, NPC inventories, outfits, containers and placed objects that reference a mapped weapon are overridden with the replacement. Map entries:
 
 ```json
-[{"from": "004822:Fallout4.esm", "to": "00081C:F4NV-N99.esp", "scope": "all"}]
+[{"from": "103F4A:Fallout34.esm", "to": "00081C:F4NV-N99.esp", "scope": "replace", "parts": ["000842:F4NV-N99.esp"], "keepName": false}]
 ```
 
-`scope` is `all` (every record), `f34` (only records `Fallout34.esm` or `FalloutNV34.esm` define) or `replace`: like `all`, and the `from` weapon record itself becomes a copy of the replacement's winning version, keeping its form ID and editor ID, so scripts that hand the weapon out by property (a quest's `AddItem`, a start gift) give the replacement too. An entry whose replacement plugin is not active is skipped and reported. Placed objects get their winning worldspace and cell copied first and go into `_Placed1`, `_Placed2`... plugins next to `--out`, a new one whenever the next copy would pass the master limit. Load them all after every plugin that edits those records. The report lists each swap with its reference count, and swaps nothing references.
+`scope` is `all` (every record), `f34` (only records `Fallout34.esm` or `FalloutNV34.esm` define) or `replace`: the `from` weapon record itself becomes a copy of the replacement's winning version, keeping its form ID and editor ID, so everything that hands it out, scripts included (a quest's `AddItem`, a start gift), gives the replacement, and its references stay as they are. A replacement's `parts` (the replacement gun's own object mods) are fitted to every object template on their attach points, so a silenced or scoped variant stays one; `keepName` keeps the original name for a unique. Flying BRICKS rows that address the replacement gun by ID (`[[weapon]]`, `[[damage]]`, `[[default]]`, read from `--patches`) are written again for the copy, in a patch file named after the copy's plugin under `F4SE\Plugins\Flying_BRICKS\Patches` next to `--out`; when Flying BRICKS ships a file of that name, a `[[weapon]]` row's exact ammunition is set on the copy and other rows are reported. An entry whose replacement plugin is not active is skipped and reported. Placed objects get their winning worldspace and cell copied first and go into `_Placed1`, `_Placed2`... plugins next to `--out`, a new one whenever the next copy would pass the master limit. Load them all after every plugin that edits those records. The report lists each swap with its reference count, and swaps nothing references.
 
 ### dump-weapons
 

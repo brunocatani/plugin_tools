@@ -62,9 +62,10 @@ const string Usage = """
         are disabled, records it overrides and wins get the latest other version. Gives an area to one of
         two mods that both rework it. Place the patch after both.
 
-    plugin_tools swap-weapons --mo2 <instance folder> [--profile <name>] --map <map.json> --out <file.esp> --report <file.txt>
+    plugin_tools swap-weapons --mo2 <instance folder> [--profile <name>] --map <map.json> --patches <Flying BRICKS Patches folder> --out <file.esp> --report <file.txt>
         Puts modded weapons in place of others in the winning leveled item lists, NPC inventories, outfits,
-        containers and placed objects. Map entries: {"from", "to", "scope": "all" | "f34"}. Place the patch
+        containers and placed objects. Map entries: {"from", "to", "scope": "all" | "f34" | "replace", "parts",
+        "keepName"}; "replace" turns the record itself into the replacement with those parts. Place the patch
         after every plugin that edits those records.
 
     plugin_tools weapon-variants --mo2 <instance folder> [--profile <name>] --spec <variants.json> --out <file.esp>
@@ -159,8 +160,8 @@ switch (args[0])
         return WeaponDistribution.Run(LoadMo2()!, Option("--after")!, Option("--rules")!, Option("--out")!, Option("--report")!);
     case "faction-gear" when Option("--mo2") != null && Option("--before") != null && Option("--factions") != null && Option("--weapon-rules") != null && Option("--out") != null && Option("--report") != null:
         return FactionFilter.Run(LoadMo2()!, Option("--before")!, Option("--factions")!, Option("--weapon-rules")!, Option("--out")!, Option("--report")!);
-    case "swap-weapons" when Option("--mo2") != null && Option("--map") != null && Option("--out") != null && Option("--report") != null:
-        return WeaponSwap.Run(LoadMo2()!, Option("--map")!, Option("--out")!, Option("--report")!);
+    case "swap-weapons" when Option("--mo2") != null && Option("--map") != null && Option("--patches") != null && Option("--out") != null && Option("--report") != null:
+        return WeaponSwap.Run(LoadMo2()!, Option("--map")!, Option("--patches")!, Option("--out")!, Option("--report")!);
     case "npc-gear" when Option("--mo2") != null && Option("--out") != null:
         return NpcGear.Run(LoadMo2()!, Option("--out")!, Option("--trace"));
     case "weapon-variants" when Option("--mo2") != null && Option("--spec") != null && Option("--out") != null:

@@ -29,6 +29,25 @@ public static class WeaponVariants
     private sealed record NewMod(string EditorId, string? Copy, string? Model, List<Pick>? Picks);
     private sealed record Spec(string Base, string EditorId, string Name, List<string> Parts, string Caliber, string? Note, List<NewMod>? Mods);
 
+    /// <summary>Every include of the template on an attach point one of the parts fills becomes that part; a part
+    /// whose attach point the template lacks is added.</summary>
+    internal static void FitParts(ObjectTemplate<Weapon.Property> template, IReadOnlyDictionary<FormKey, FormKey> byPoint, Func<FormKey, FormKey> attachPoint)
+    {
+        var filled = new HashSet<FormKey>();
+        foreach (var include in template.Includes)
+        {
+            var ap = attachPoint(include.Mod.FormKey);
+            if (byPoint.TryGetValue(ap, out var part))
+            {
+                include.Mod.SetTo(part);
+                include.DontUseAll = true;
+                filled.Add(ap);
+            }
+        }
+        foreach (var (ap, part) in byPoint.Where(kv => !filled.Contains(kv.Key)))
+            template.Includes.Add(new ObjectTemplateInclude { Mod = part.ToLink<IAObjectModificationGetter>(), Optional = false, DontUseAll = true });
+    }
+
     public static int Run(Mo2Profile mo2, string specPath, string outPath)
     {
         var outName = Path.GetFileName(outPath);
@@ -138,19 +157,7 @@ public static class WeaponVariants
                 var copy = template.DeepCopy();
                 copy.Name = spec.EditorId;
                 copy.Default = true;
-                var filled = new HashSet<FormKey>();
-                foreach (var include in copy.Includes)
-                {
-                    var ap = AttachPoint(include.Mod.FormKey);
-                    if (byPoint.TryGetValue(ap, out var part))
-                    {
-                        include.Mod.SetTo(part);
-                        include.DontUseAll = true;
-                        filled.Add(ap);
-                    }
-                }
-                foreach (var (ap, part) in byPoint.Where(kv => !filled.Contains(kv.Key)))
-                    copy.Includes.Add(new ObjectTemplateInclude { Mod = part.ToLink<IAObjectModificationGetter>(), Optional = false, DontUseAll = true });
+                FitParts(copy, byPoint, AttachPoint);
 
                 var weapon = winner.Duplicate(weaponKey);
                 weapon.EditorID = spec.EditorId;
