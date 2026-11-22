@@ -148,13 +148,15 @@ plugin_tools weapon-variants --mo2 <instance folder> [--profile <name>] --spec <
 
 New guns built from an existing gun and a set of its parts, for weapon mods that ship part kits for a variant but no weapon record (the G3 R91 expansion's R91 kits). Each spec entry is `{"base": "<ID:plugin>", "editorId", "name", "parts": ["<ID:plugin>", ...], "caliber"}`. The variant copies the base gun's winning record with its own editor ID and name and one object template: the base plugin's own default template (not a later plugin's random parts), with every include whose attach point one of the parts fills replaced by that part; a part for an attach point the template lacks is added. Part collections read as generic object mods, so the attach point is read from either kind. An entry may add its own object mods in `"mods"`, named in `parts` as `"@<editorId>"`: `{"editorId", "copy": "<ID:plugin>", "model": "<mesh path>"}` copies a part with another mesh (a body whose mesh has the connect points the variant's parts need, when an overhaul replaced it with a mesh that lacks them); `{"editorId", "picks": [{"mod": "<ID:plugin>", "level": <n>}, ...]}` makes a part collection on the picks' one attach point (when an overhaul reused some of a kit's records as other parts). The weapon always takes the plugin's first ID, so a weapon swap's target does not move when mods are added. Writes `F4SE\Plugins\Flying_BRICKS\Patches\<out>.toml` next to the plugin: each variant with its `caliber`.
 
-### attach-addon
+### equip-with
 
 ```text
-plugin_tools attach-addon --mo2 <instance folder> [--profile <name>] --armor <ID:plugin> --source <file.esp> --addon <ID:plugin> --slots <hex> --editor-id <id> --models "<male>;<female>;<male 1st>;<female 1st>" --out <file.esp>
+plugin_tools equip-with --mo2 <instance folder> [--profile <name>] --armor <ID:plugin> --with <ID:plugin> --out <file.esp>
 ```
 
-An armor that always shows a second model. The armor's winning record gains a copy of an armor addon read from a plugin file, which need not be installed (the copy may only point at records the load order has), on the body slots and with the models given (an empty path leaves that one out). On the armor's own slot the copy never meets another item's slots: the Pip-Boy glove worn by the Pip-Boy stays on the hand under any glove and after one comes off. The output is light and carries the armor's winning record forward, so it loads after that plugin.
+An armor that puts a second item on the player, the way a start puts its clothes on. The armor's winning record gains the script `ITC_EquipWithScript` (an `OnEquipped` event), with the `--with` armor as its `With` property: when the player equips the armor and carries none of the second, the script gives one and equips it. The compiled script ships with the patch in the mod's `Scripts` folder. The second item stays a normal item on its own slots, so another item on those slots replaces it as usual. The output is light and carries the armor's winning record forward, so it loads after that plugin.
+
+An armor addon cannot do this job: the game draws an armor's addon only on a slot the armor itself claims, and only one addon per slot, so a second model on the Pip-Boy's slot replaces the Pip-Boy's own.
 
 ### faction-gear
 
