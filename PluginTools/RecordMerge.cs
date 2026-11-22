@@ -40,6 +40,9 @@ public static class RecordMerge
         ["IPCT"] = typeof(IImpactGetter),
         ["IPDS"] = typeof(IImpactDataSetGetter),
         ["REGN"] = typeof(IRegionGetter),
+        // guns: a reanimation mod's animation keyword and a randomizer's templates both survive (the keyword list
+        // merges, the templates come from the last plugin that changed them)
+        ["WEAP"] = typeof(IWeaponGetter),
     };
 
     // bookkeeping fields: the winner's values are kept; the flag views duplicate MajorRecordFlagsRaw

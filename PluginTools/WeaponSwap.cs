@@ -15,6 +15,9 @@ namespace PluginTools;
 /// item lists, NPC inventories, outfits, containers and placed objects that reference a mapped weapon are
 /// overridden with the replacement. Each map entry ({"from", "to", "scope"}) applies everywhere ("all") or only to
 /// records Fallout34.esm or FalloutNV34.esm define ("f34"), for a vanilla gun those plugins use in their own lists.
+/// "replace" applies everywhere and also turns the weapon record itself into a copy of the replacement's winning
+/// version (keeping its form ID and editor ID), so what scripts hand out by property (a quest's AddItem, a start
+/// gift) is the replacement too.
 /// Placed objects get their winning worldspace and cell copied first, so the patch changes nothing else about them.
 /// </summary>
 public static class WeaponSwap
@@ -164,6 +167,22 @@ public static class WeaponSwap
                 DropPlugin.AddParents(cache, ctx, target.Mod);
                 ctx.GetOrAddAsOverride(target.Mod).Base.SetTo(to);
                 Count("placed objects");
+            }
+
+            foreach (var e in entries.Where(e => e.Scope == "replace"))
+            {
+                var from = FormKey.Factory(e.From);
+                if (!map.TryGetValue(from, out var s) || !cache.TryResolve<IWeaponGetter>(from, out var old)
+                    || !cache.TryResolve<IWeaponGetter>(s.To, out var with))
+                {
+                    report.Add($"SKIP   replace {e.Note ?? e.From}: weapon not found");
+                    continue;
+                }
+                var copy = with.Duplicate(from);
+                copy.EditorID = old.EditorID;
+                patch.Weapons.Set(copy);
+                report.Add($"REPLACE {from} {old.EditorID} is now a copy of {s.To} {with.EditorID}");
+                Count("weapons replaced");
             }
 
             foreach (var (from, (to, _)) in map.OrderBy(m => m.Key.ToString()))

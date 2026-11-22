@@ -56,7 +56,7 @@ Lists that would exceed 255 entries are reported and left to the last plugin. `-
 plugin_tools merge-records --mo2 <instance folder> [--profile <name>] --before <plugin> --out <file.esp> --types <SIG,SIG,...>
 ```
 
-Like `merge-leveled`, for records of the listed types: `SNDR`, `SOPM`, `KSSM`, `SNCT`, `ASPC`, `REVB`, `AECH`, `MUSC`, `MUST`, `EXPL`, `IPCT`, `IPDS`, `REGN`. Every record edited by two or more active plugins before `--before` is merged field by field into one ESL-flagged patch:
+Like `merge-leveled`, for records of the listed types: `SNDR`, `SOPM`, `KSSM`, `SNCT`, `ASPC`, `REVB`, `AECH`, `MUSC`, `MUST`, `EXPL`, `IPCT`, `IPDS`, `REGN`, `WEAP` (a reanimation mod's animation keyword and a randomizer's object templates both survive). Every record edited by two or more active plugins before `--before` is merged field by field into one ESL-flagged patch:
 
 - each plugin's version is compared with its parent, the latest earlier version from one of its own masters (else the defining plugin's);
 - a top-level field the plugin changed is taken from it, and later plugins win where several changed the same field;
@@ -223,7 +223,7 @@ Puts modded weapons in place of others wherever the load order hands them out: t
 [{"from": "004822:Fallout4.esm", "to": "00081C:F4NV-N99.esp", "scope": "all"}]
 ```
 
-`scope` is `all` (every record) or `f34` (only records `Fallout34.esm` or `FalloutNV34.esm` define). An entry whose replacement plugin is not active is skipped and reported. Placed objects get their winning worldspace and cell copied first and go into `_Placed1`, `_Placed2`... plugins next to `--out`, a new one whenever the next copy would pass the master limit. Load them all after every plugin that edits those records. The report lists each swap with its reference count, and swaps nothing references.
+`scope` is `all` (every record), `f34` (only records `Fallout34.esm` or `FalloutNV34.esm` define) or `replace`: like `all`, and the `from` weapon record itself becomes a copy of the replacement's winning version, keeping its form ID and editor ID, so scripts that hand the weapon out by property (a quest's `AddItem`, a start gift) give the replacement too. An entry whose replacement plugin is not active is skipped and reported. Placed objects get their winning worldspace and cell copied first and go into `_Placed1`, `_Placed2`... plugins next to `--out`, a new one whenever the next copy would pass the master limit. Load them all after every plugin that edits those records. The report lists each swap with its reference count, and swaps nothing references.
 
 ### dump-weapons
 
