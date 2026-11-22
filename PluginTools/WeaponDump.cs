@@ -46,6 +46,23 @@ public static class WeaponDump
                 };
             }
 
+            // the ammunition a leveled list can give, through its sublists
+            List<string> AmmoIn(FormKey list, HashSet<FormKey> seen)
+            {
+                var found = new List<string>();
+                if (!seen.Add(list) || !cache.TryResolve<ILeveledItemGetter>(list, out var l))
+                    return found;
+                foreach (var e in l.Entries ?? Array.Empty<ILeveledItemEntryGetter>())
+                {
+                    var target = e.Data?.Reference.FormKey ?? FormKey.Null;
+                    if (cache.TryResolve<IAmmunitionGetter>(target, out var a))
+                        found.Add(a.FormKey.ToString());
+                    else
+                        found.AddRange(AmmoIn(target, seen));
+                }
+                return found.Distinct().ToList();
+            }
+
             var rows = new List<object>();
             foreach (var mod in mods)
             {
@@ -67,6 +84,12 @@ public static class WeaponDump
                         boltAction = w.Flags.HasFlag(Weapon.Flag.BoltAction),
                         animationType = w.AnimationType.ToString(),
                         ammo = ammo == null ? null : new { form = ammo.FormKey.ToString(), edid = ammo.EditorID, name = ammo.Name?.String },
+                        npcAmmoList = w.NpcAddAmmoList.IsNull ? null : new
+                        {
+                            form = w.NpcAddAmmoList.FormKey.ToString(),
+                            edid = Edid(w.NpcAddAmmoList.FormKey),
+                            ammo = AmmoIn(w.NpcAddAmmoList.FormKey, new HashSet<FormKey>()),
+                        },
                         keywords = w.Keywords?.Select(k => Edid(k.FormKey)).ToList(),
                         model = w.Model?.File,
                         firstPerson = w.FirstPersonModel?.File,

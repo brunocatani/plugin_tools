@@ -72,6 +72,10 @@ const string Usage = """
         {"base", "editorId", "name", "parts": [part or kit IDs], "caliber"}; the base plugin's default template gets
         those parts at their attach points. Writes the Flying BRICKS patch file for them next to the plugin.
 
+    plugin_tools npc-ammo --mo2 <instance folder> [--profile <name>] --patches <Flying BRICKS Patches folder> --out <file.esp> --report <file.txt>
+        Every playable gun whose NPC ammo list cannot give its round gets one that can; guns with a Flying BRICKS
+        [[weapon]] row are left to Flying BRICKS.
+
     plugin_tools equip-with --mo2 <instance folder> [--profile <name>] --armor <ID:plugin> --with <ID:plugin> --out <file.esp>
         The armor's winning record gains the script ITC_EquipWithScript: when the player equips the armor and
         carries none of the --with armor, the player gets one and wears it.
@@ -161,6 +165,8 @@ switch (args[0])
         return NpcGear.Run(LoadMo2()!, Option("--out")!, Option("--trace"));
     case "weapon-variants" when Option("--mo2") != null && Option("--spec") != null && Option("--out") != null:
         return WeaponVariants.Run(LoadMo2()!, Option("--spec")!, Option("--out")!);
+    case "npc-ammo" when Option("--mo2") != null && Option("--patches") != null && Option("--out") != null && Option("--report") != null:
+        return NpcAmmo.Run(LoadMo2()!, Option("--patches")!, Option("--out")!, Option("--report")!);
     case "equip-with" when Option("--mo2") != null && Option("--armor") != null && Option("--with") != null && Option("--out") != null:
         return EquipWith.Run(LoadMo2()!, Option("--armor")!, Option("--with")!, Option("--out")!);
     case "dump-weapons" when Option("--mo2") != null && Option("--out") != null:
