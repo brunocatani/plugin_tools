@@ -68,9 +68,9 @@ const string Usage = """
         "keepName"}; "replace" turns the record itself into the replacement with those parts. Place the patch
         after every plugin that edits those records.
 
-    plugin_tools vendor-mods --mo2 <instance folder> [--profile <name>] --out <file.esp> --specialists <container,container,...> --report <file.txt>
-        Gun vendors stock weapon mods as loose mod items: the specialist vendor containers every weapon mod, every
-        other container that stocks guns the mods its guns take. Lists in <stem>_ListsN.esp, roots and containers in --out.
+    plugin_tools vendor-mods --mo2 <instance folder> [--profile <name>] --out <file.esp> --report <file.txt>
+        Gun vendors stock a few weapon mods that change at every restock: a mirror of each vendor's gun lists gives
+        3 random mods of each gun it rolls. Lists in <stem>_ListsN.esp, mirrors in <stem>_RootsN.esp, containers in --out.
 
     plugin_tools weapon-variants --mo2 <instance folder> [--profile <name>] --spec <variants.json> --out <file.esp>
         New guns built from an existing gun and a set of its parts (a weapon mod's part kits): each spec entry is
@@ -166,8 +166,8 @@ switch (args[0])
         return FactionFilter.Run(LoadMo2()!, Option("--before")!, Option("--factions")!, Option("--weapon-rules")!, Option("--out")!, Option("--report")!);
     case "swap-weapons" when Option("--mo2") != null && Option("--map") != null && Option("--patches") != null && Option("--out") != null && Option("--report") != null:
         return WeaponSwap.Run(LoadMo2()!, Option("--map")!, Option("--patches")!, Option("--out")!, Option("--report")!);
-    case "vendor-mods" when Option("--mo2") != null && Option("--out") != null && Option("--specialists") != null && Option("--report") != null:
-        return VendorMods.Run(LoadMo2()!, Option("--out")!, Option("--specialists")!.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries), Option("--report")!);
+    case "vendor-mods" when Option("--mo2") != null && Option("--out") != null && Option("--report") != null:
+        return VendorMods.Run(LoadMo2()!, Option("--out")!, Option("--report")!);
     case "npc-gear" when Option("--mo2") != null && Option("--out") != null:
         return NpcGear.Run(LoadMo2()!, Option("--out")!, Option("--trace"));
     case "weapon-variants" when Option("--mo2") != null && Option("--spec") != null && Option("--out") != null:

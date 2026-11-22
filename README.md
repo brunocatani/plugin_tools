@@ -135,15 +135,10 @@ Random parts carry the player level from which the engine may pick each one, as 
 ### vendor-mods
 
 ```text
-plugin_tools vendor-mods --mo2 <instance folder> [--profile <name>] --out <file.esp> --specialists <container,container,...> --report <file.txt>
+plugin_tools vendor-mods --mo2 <instance folder> [--profile <name>] --out <file.esp> --report <file.txt>
 ```
 
-Gun vendors stock weapon mods as loose mod items (the misc item a mod becomes when it is taken off at a bench):
-
-- the `--specialists` (vendor container base records) stock one of every weapon mod in the load order per restock;
-- every other vendor container that stocks guns (its items reach a playable gun through its lists) gets a mirror of its gun lists: the same tree with the same flags, chances, levels and counts, each gun replaced by a "use all" list of the mods it takes (its object templates' parts, through mod collections, and every mod whose target keywords name one of its keywords). A restock rolls the mirror like the guns, so it brings the mods of about as many guns as the vendor stocks at once.
-
-A full catalogue is tens of thousands of items: on the bench its restock froze the game for 5 to 11 seconds, while a mirrored restock of 386 items took under a second. Item lists go into `<stem>_Lists1.esp`, `<stem>_Lists2.esp`... split by the plugin that defines each item (up to 230 masters and 2000 records each), mirrors and roots into `<stem>_Roots1.esp`..., the container overrides into `--out`. Legendary mods, mod collections and mods without a named loose mod item are left out. The report lists each container with its kind and size, any specialist the load order lacks and any vendor whose buy/sell list would refuse loose mods. Load the outputs after every plugin that edits those containers.
+Gun vendors stock a few weapon mods as loose mod items (the misc item a mod becomes when it is taken off at a bench), new ones at every restock. Every vendor container that stocks guns (its items reach a playable gun through its lists) gets a mirror of its gun lists: the same tree with the same flags, chances, levels and counts, each gun replaced by a list that rolls 3 random mods of that gun (its object templates' parts, through mod collections, and every mod whose target keywords name one of its keywords). A restock rolls the mirror like the guns, so it brings a few mods for each of about as many guns as the vendor stocks at once, modded guns included; the two rolls are separate, so the mods are for the vendor's kind of guns, not always the guns on its shelf. No vendor carries the whole catalogue: tens of thousands of items, whose restock froze the game for 5 to 11 seconds on the bench. Item lists go into `<stem>_Lists1.esp`, `<stem>_Lists2.esp`... split by the plugin that defines each item (up to 230 masters and 2000 records each), mirrors and roots into `<stem>_Roots1.esp`..., the container overrides into `--out`. Legendary mods, mod collections and mods without a named loose mod item are left out. The report lists each container with its kind and size, any specialist the load order lacks and any vendor whose buy/sell list would refuse loose mods. Load the outputs after every plugin that edits those containers.
 
 ### npc-ammo
 
