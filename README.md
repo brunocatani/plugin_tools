@@ -132,6 +132,14 @@ A plugin holds at most 254 masters, so the pools, the quest overrides and the ra
 
 Random parts carry the player level from which the engine may pick each one, as the base game's own collections do: a part the base game's collections use keeps the lowest level they give it, any other part takes the median level of the base game's parts whose recipe needs the same perk rank (Gun Nut 2, Science 3, ...), and the gun's stock parts spawn from level 0. Collections of other mods that leave every part at level 0 (Randomized Attachment Packed Vanilla Guns) are overridden with the same levels. The report's `PARTLEVEL` lines give the levels per rank and every collection overridden.
 
+### vendor-mods
+
+```text
+plugin_tools vendor-mods --mo2 <instance folder> [--profile <name>] --out <file.esp> --report <file.txt>
+```
+
+Gun vendors stock every weapon mod. The loose mod item of each weapon mod in the load order (the misc item a mod becomes when it is taken off at a bench) goes into "use all" leveled lists of 255 entries, written to `<stem>_Lists1.esp`, `<stem>_Lists2.esp`... (up to 230 masters each, since the items come from hundreds of plugins). `--out` holds the root list and adds it to every vendor container that stocks guns (a container whose items reach a playable gun through its lists), so each restock brings one of each. Legendary mods, mod collections and mods without a named loose mod item are left out. The report lists the vendors and any whose buy/sell list would refuse loose mods. Load the outputs after every plugin that edits those containers.
+
 ### npc-ammo
 
 ```text
