@@ -72,6 +72,11 @@ const string Usage = """
         {"base", "editorId", "name", "parts": [part or kit IDs], "caliber"}; the base plugin's default template gets
         those parts at their attach points. Writes the Flying BRICKS patch file for them next to the plugin.
 
+    plugin_tools attach-addon --mo2 <instance folder> [--profile <name>] --armor <ID:plugin> --source <file.esp>
+                 --addon <ID:plugin> --slots <hex> --editor-id <id> --models "<m>;<f>;<m 1st>;<f 1st>" --out <file.esp>
+        The armor's winning record gains a copy of an armor addon from a plugin file (which need not be installed),
+        on the given body slots and with the given models (an empty path leaves that one out).
+
     plugin_tools dump-weapons --mo2 <instance folder> [--profile <name>] --out <file.json>
         Read-only. Writes every weapon the active plugins define (winning version): name, ammo, fire flags,
         animation type, keywords, models and each object template's parts with their models and attach points.
@@ -157,6 +162,10 @@ switch (args[0])
         return NpcGear.Run(LoadMo2()!, Option("--out")!, Option("--trace"));
     case "weapon-variants" when Option("--mo2") != null && Option("--spec") != null && Option("--out") != null:
         return WeaponVariants.Run(LoadMo2()!, Option("--spec")!, Option("--out")!);
+    case "attach-addon" when Option("--mo2") != null && Option("--armor") != null && Option("--source") != null && Option("--addon") != null
+                             && Option("--slots") != null && Option("--editor-id") != null && Option("--models") != null && Option("--out") != null:
+        return AttachAddon.Run(LoadMo2()!, Option("--armor")!, Option("--source")!, Option("--addon")!,
+            Convert.ToUInt32(Option("--slots")!, 16), Option("--editor-id")!, Option("--models")!.Split(';'), Option("--out")!);
     case "dump-weapons" when Option("--mo2") != null && Option("--out") != null:
         return WeaponDump.Run(LoadMo2()!, Option("--out")!);
     case "link-lod" when args.Length >= 2 && Option("--lod") != null && Option("--out") != null:
