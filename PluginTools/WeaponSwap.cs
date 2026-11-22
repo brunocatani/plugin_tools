@@ -241,7 +241,8 @@ public static class WeaponSwap
                     }
                     byPoint[ap] = part;
                 }
-                foreach (var template in copy.ObjectTemplates ?? [])
+                // an empty template spawns the bare gun: a part alone there has nothing to mount on
+                foreach (var template in (copy.ObjectTemplates ?? []).Where(t => t.Includes.Count > 0))
                     WeaponVariants.FitParts(template, byPoint, AttachPoint);
 
                 // the replacement's Flying BRICKS rows, again for the copy's ID
