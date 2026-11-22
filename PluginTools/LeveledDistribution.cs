@@ -114,11 +114,12 @@ public static class LeveledDistribution
             var skipPlugins = rules.SkipPlugins.Select(n => ModKey.FromFileName(n)).ToHashSet();
             var skipEdid = new Regex(rules.SkipEditorIds);
             var lists = loadOrder.PriorityOrder.LeveledItem().WinningOverrides().ToDictionary(l => l.FormKey);
-            // A world plugin is a converted game with its own worlds and leveled lists. Its items join the pools like a
-            // mod's, but only the ones its own lists hand out (its uniques, followers' copies and turrets are placed
-            // or scripted), and each joins alone, never through a list of its own: its lists get the anchor lists
-            // added below, so a pool holding one of them would make a leveled list cycle. Its quests are the game's
-            // story and keep their scripts.
+            // A world plugin is a converted game with its own worlds and leveled lists. Its items stay in its own worlds:
+            // they join no pool, so the Mojave's or the Capital Wasteland's gear never turns up on the Commonwealth's
+            // NPCs. The ones its own lists hand out (its uniques, followers' copies and turrets are placed or scripted)
+            // are still classified, since each of its lists gets the world pool of that item's anchor next to it (step
+            // 3), which brings the base game's and the mods' items to its worlds. Its quests are the game's story and
+            // keep their scripts.
             var worldPlugins = rules.WorldPlugins.Select(n => ModKey.FromFileName(n)).Where(k => mods.Any(m => m.ModKey == k)).ToHashSet();
             var worldListed = lists.Values.Where(l => worldPlugins.Contains(l.FormKey.ModKey))
                 .SelectMany(l => (l.Entries ?? Array.Empty<ILeveledItemEntryGetter>()).Select(e => e.Data?.Reference.FormKey ?? FormKey.Null))
@@ -168,6 +169,21 @@ public static class LeveledDistribution
                 return found;
             }
 
+            // a list holds nothing but the plugin's own distributable items, through its own sublists: a list that also
+            // holds armor, another mod's records or base game lists would bring them into the pool with it
+            bool OnlyOwn(FormKey list, ModKey plugin, HashSet<FormKey> path)
+            {
+                if (!path.Add(list) || !lists.TryGetValue(list, out var l))
+                    return false;
+                var own = (l.Entries ?? Array.Empty<ILeveledItemEntryGetter>()).All(e =>
+                {
+                    var t = e.Data?.Reference.FormKey ?? FormKey.Null;
+                    return t.ModKey == plugin && (items.ContainsKey(t) || (lists.ContainsKey(t) && OnlyOwn(t, plugin, path)));
+                });
+                path.Remove(list);
+                return own;
+            }
+
             // 2. units: a mod's own top-level lists holding only its items, else its items not in such a list
             var units = new List<DistributionUnit>();
             foreach (var group in items.Values.GroupBy(g => g.FormKey.ModKey))
@@ -176,8 +192,9 @@ public static class LeveledDistribution
                 if (kind.ModListsAsUnits)
                 {
                     var own = lists.Values.Where(l => l.FormKey.ModKey == group.Key && !worldPlugins.Contains(group.Key))
+                        .Where(l => !skipEdid.IsMatch(l.EditorID ?? "") && OnlyOwn(l.FormKey, group.Key, new HashSet<FormKey>()))
                         .Select(l => (List: l, Items: ItemsIn(l.FormKey, new HashSet<FormKey>())))
-                        .Where(x => x.Items.Count > 0 && x.Items.All(g => g.ModKey == group.Key) && !skipEdid.IsMatch(x.List.EditorID ?? ""))
+                        .Where(x => x.Items.Count > 0)
                         .ToList();
                     var nested = own.SelectMany(x => (x.List.Entries ?? Array.Empty<ILeveledItemEntryGetter>()).Select(e => e.Data?.Reference.FormKey ?? FormKey.Null)).ToHashSet();
                     // largest lists first; a list whose items are already covered would only weight them twice
@@ -196,6 +213,8 @@ public static class LeveledDistribution
             // 3. anchors and pools
             var anchors = rules.Anchors.ToDictionary(kv => kv.Key, kv => FormKey.Factory(kv.Value));
             var classified = new Dictionary<string, List<DistributionUnit>>();
+            // world plugins' items: their anchor, for the world pool next to them in their own lists; no pool holds them
+            var home = new Dictionary<FormKey, string>();
             foreach (var unit in units)
             {
                 var anchor = rules.Overrides.TryGetValue(unit.EditorId, out var byId) ? byId
@@ -203,6 +222,11 @@ public static class LeveledDistribution
                     : kind.Classify(unit);
                 if (anchor.StartsWith("skip") || !anchors.ContainsKey(anchor))
                     report.Add($"SKIP   {unit.Plugin} {unit.EditorId}: {anchor}");
+                else if (worldPlugins.Contains(unit.Plugin))
+                {
+                    home[unit.Form] = anchor;
+                    report.Add($"HOME   {anchor,-24} {unit.Plugin} {unit.EditorId}");
+                }
                 else
                     classified.GetOrAdd(anchor).Add(unit);
             }
@@ -228,7 +252,7 @@ public static class LeveledDistribution
             // so mod items and the vanilla content are an even pick at every player level.
             var dir = Path.GetDirectoryName(Path.GetFullPath(outPath))!;
             var stem = Path.GetFileNameWithoutExtension(outName);
-            var poolChunks = Chunk(units.Select(u => u.Plugin).Distinct(), mods);
+            var poolChunks = Chunk(units.Select(u => u.Plugin).Where(p => !worldPlugins.Contains(p)).Distinct(), mods);
             var poolMods = poolChunks.Select((_, i) => new Fallout4Mod(ModKey.FromFileName($"{stem}_Pools{i + 1}.esp"), Fallout4Release.Fallout4) { IsSmallMaster = true }).ToList();
             var chunkOf = poolChunks.SelectMany((c, i) => c.Select(p => (p, i))).ToDictionary(x => x.p, x => x.i);
             var worldPools = new Dictionary<string, FormKey>();
@@ -355,11 +379,10 @@ public static class LeveledDistribution
                     report.Add($"ANCHOR {anchor} also in {extra.EditorID}");
                 }
             }
-            // World plugins' own lists: next to each pooled item they hand out, the world pool of that item's anchor at
-            // the same level and count, so the base game's items and every pool reach the converted worlds as an even
-            // pick with the original item.
-            var anchorOf = pools.Where(kv => worldPools.ContainsKey(kv.Key))
-                .SelectMany(kv => kv.Value.Select(m => (m.Unit.Form, Anchor: kv.Key))).ToDictionary(x => x.Form, x => worldPools[x.Anchor]);
+            // World plugins' own lists: next to each of their own items they hand out, the world pool of that item's
+            // anchor at the same level and count, so the base game's items and every pool reach the converted worlds
+            // as an even pick with the original item.
+            var anchorOf = home.Where(kv => worldPools.ContainsKey(kv.Value)).ToDictionary(kv => kv.Key, kv => worldPools[kv.Value]);
             foreach (var l in lists.Values.Where(l => worldPlugins.Contains(l.FormKey.ModKey)))
             {
                 var entries = l.Entries ?? Array.Empty<ILeveledItemEntryGetter>();
