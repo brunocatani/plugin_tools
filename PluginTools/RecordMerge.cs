@@ -43,6 +43,8 @@ public static class RecordMerge
         // guns: a reanimation mod's animation keyword and a randomizer's templates both survive (the keyword list
         // merges, the templates come from the last plugin that changed them)
         ["WEAP"] = typeof(IWeaponGetter),
+        // furniture: a survival mod's keywords and markers and a power armor mod's conditions both survive
+        ["FURN"] = typeof(IFurnitureGetter),
     };
 
     // bookkeeping fields: the winner's values are kept; the flag views duplicate MajorRecordFlagsRaw

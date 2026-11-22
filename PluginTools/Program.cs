@@ -81,6 +81,11 @@ const string Usage = """
         Every playable gun whose NPC ammo list cannot give its round gets one that can; guns with a Flying BRICKS
         [[weapon]] row are left to Flying BRICKS.
 
+    plugin_tools npc-faces --mo2 <instance folder> [--profile <name>] --after <plugin> --faces <plugin,plugin,...> --out <file.esp> --report <file.txt>
+        Every NPC a face plugin overrides keeps its last version from a plugin that is not a face plugin, with the
+        appearance (head parts, colors, skin, morphs, tints, weight, height) and added scripts of the last face
+        plugin that edits it. Reads the active plugins up to and including --after.
+
     plugin_tools equip-with --mo2 <instance folder> [--profile <name>] --armor <ID:plugin> --with <ID:plugin> --out <file.esp>
         The armor's winning record gains the script ITC_EquipWithScript: when the player equips the armor and
         carries none of the --with armor, the player gets one and wears it.
@@ -174,6 +179,9 @@ switch (args[0])
         return WeaponVariants.Run(LoadMo2()!, Option("--spec")!, Option("--out")!);
     case "npc-ammo" when Option("--mo2") != null && Option("--patches") != null && Option("--out") != null && Option("--report") != null:
         return NpcAmmo.Run(LoadMo2()!, Option("--patches")!, Option("--out")!, Option("--report")!);
+    case "npc-faces" when Option("--mo2") != null && Option("--after") != null && Option("--faces") != null && Option("--out") != null && Option("--report") != null:
+        return NpcFaces.Run(LoadMo2()!, Option("--after")!, Option("--faces")!.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries),
+            Option("--out")!, Option("--report")!);
     case "equip-with" when Option("--mo2") != null && Option("--armor") != null && Option("--with") != null && Option("--out") != null:
         return EquipWith.Run(LoadMo2()!, Option("--armor")!, Option("--with")!, Option("--out")!);
     case "dump-weapons" when Option("--mo2") != null && Option("--out") != null:

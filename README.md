@@ -56,7 +56,7 @@ Lists that would exceed 255 entries are reported and left to the last plugin. `-
 plugin_tools merge-records --mo2 <instance folder> [--profile <name>] --before <plugin> --out <file.esp> --types <SIG,SIG,...>
 ```
 
-Like `merge-leveled`, for records of the listed types: `SNDR`, `SOPM`, `KSSM`, `SNCT`, `ASPC`, `REVB`, `AECH`, `MUSC`, `MUST`, `EXPL`, `IPCT`, `IPDS`, `REGN`, `WEAP` (a reanimation mod's animation keyword and a randomizer's object templates both survive). Every record edited by two or more active plugins before `--before` is merged field by field into one ESL-flagged patch:
+Like `merge-leveled`, for records of the listed types: `SNDR`, `SOPM`, `KSSM`, `SNCT`, `ASPC`, `REVB`, `AECH`, `MUSC`, `MUST`, `EXPL`, `IPCT`, `IPDS`, `REGN`, `WEAP` (a reanimation mod's animation keyword and a randomizer's object templates both survive), `FURN` (one mod's furniture keywords and markers and another's use conditions both survive). Every record edited by two or more active plugins before `--before` is merged field by field into one ESL-flagged patch:
 
 - each plugin's version is compared with its parent, the latest earlier version from one of its own masters (else the defining plugin's);
 - a top-level field the plugin changed is taken from it, and later plugins win where several changed the same field;
@@ -173,6 +173,14 @@ plugin_tools equip-with --mo2 <instance folder> [--profile <name>] --armor <ID:p
 An armor that puts a second item on the player, the way a start puts its clothes on. The armor's winning record gains the script `ITC_EquipWithScript` (an `OnEquipped` event), with the `--with` armor as its `With` property: when the player equips the armor and carries none of the second, the script gives one and equips it. The compiled script ships with the patch in the mod's `Scripts` folder. The second item stays a normal item on its own slots, so another item on those slots replaces it as usual. The output is light and carries the armor's winning record forward, so it loads after that plugin.
 
 An armor addon cannot do this job: the game draws an armor's addon only on a slot the armor itself claims, and only one addon per slot, so a second model on the Pip-Boy's slot replaces the Pip-Boy's own.
+
+### npc-faces
+
+```text
+plugin_tools npc-faces --mo2 <instance folder> [--profile <name>] --after <plugin> --faces <plugin,plugin,...> --out <file.esp> --report <file.txt>
+```
+
+Face mods override whole NPC records. One made on an older version of its master puts back that version's packages, scripts, outfits and stats, and a later plugin that edits the same NPC drops the face. For every NPC a `--faces` plugin overrides, the patch takes the last version from a plugin that is not a face plugin and gives it the appearance of the last face plugin that edits it: head parts, hair and facial hair colors, head texture, skin, texture lighting, morphs, face morphs, tint layers, body morph regions, morph intensity, weight and height, plus the scripts the face plugin adds (LooksMenu overlay helpers). The face plugins stay active: their archives hold the FaceGen head meshes and tints that match this appearance, so where two face plugins edit one NPC, the later one must also load later. Inputs are the active plugins up to and including `--after`; the output is light and loads after them, before the generated patches that copy winning NPC records. The report lists each NPC with the plugin its appearance and the plugin the rest come from.
 
 ### faction-gear
 
