@@ -13,7 +13,8 @@ namespace PluginTools;
 /// every NPC a face plugin overrides, the patch takes the last version from a plugin that is not a face plugin and
 /// gives it the appearance of the last face plugin that edits it: head parts, hair and facial hair colors, head
 /// texture, skin, texture lighting, morphs, face morphs, tint layers, body morph regions, morph intensity, weight
-/// and height, plus the scripts the face plugin adds (LooksMenu overlay helpers). The face plugins stay active: their
+/// and height, plus the scripts the face plugin adds (LooksMenu overlay helpers); for the --outfits plugins also the
+/// default outfit, where it is part of the look (a body skin that replaces it, a costume). The face plugins stay active: their
 /// archives hold the FaceGen head meshes and tints that match this appearance.
 ///
 /// Inputs are the active plugins up to and including --after, so the generated patches after it (which copy the
@@ -21,8 +22,11 @@ namespace PluginTools;
 /// </summary>
 public static class NpcFaces
 {
-    public static int Run(Mo2Profile mo2, string after, IReadOnlyList<string> faces, string outPath, string reportPath)
+    public static int Run(Mo2Profile mo2, string after, IReadOnlyList<string> faces, IReadOnlyList<string> outfits,
+                          string outPath, string reportPath)
     {
+        // face plugins whose default outfit is part of the look (a body skin that replaces the outfit, a costume)
+        var outfitSet = new HashSet<string>(outfits, StringComparer.OrdinalIgnoreCase);
         var outName = Path.GetFileName(outPath);
         var order = mo2.LoadOrder.ToList();
         var stop = order.FindIndex(p => p.Equals(after, StringComparison.OrdinalIgnoreCase));
@@ -89,6 +93,9 @@ public static class NpcFaces
                 npc.Weight = face.Weight?.DeepCopy();
                 npc.HeightMin = face.HeightMin;
                 npc.HeightMax = face.HeightMax;
+                var withOutfit = outfitSet.Contains(faceMod.FileName);
+                if (withOutfit)
+                    npc.DefaultOutfit.SetTo(face.DefaultOutfit.FormKeyNullable);
 
                 var added = new List<string>();
                 foreach (var script in face.VirtualMachineAdapter?.Scripts ?? [])
@@ -99,7 +106,7 @@ public static class NpcFaces
                     npc.VirtualMachineAdapter.Scripts.Add(script.DeepCopy());
                     added.Add(script.Name);
                 }
-                report.Add($"{npc.EditorID,-36} [{key}]  face {faceMod.FileName}  rest {baseCtx.ModKey.FileName}"
+                report.Add($"{npc.EditorID,-36} [{key}]  face {faceMod.FileName}{(withOutfit ? " (with outfit)" : "")}  rest {baseCtx.ModKey.FileName}"
                            + (added.Count > 0 ? $"  scripts +{string.Join(", +", added)}" : ""));
             }
 
