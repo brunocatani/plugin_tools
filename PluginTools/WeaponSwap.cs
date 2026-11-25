@@ -20,16 +20,19 @@ namespace PluginTools;
 /// editor ID), so everything that hands it out, scripts included (a quest's AddItem, a start gift), gives the
 /// replacement; its references stay as they are. The entry's "parts" (the replacement's own object mods) are fitted to
 /// every template on their attach points, so a silenced or scoped variant stays one, and "keepName" keeps a unique's
-/// name. Flying BRICKS rows that address the replacement by ID ([[weapon]], [[damage]], [[default]]) are written again
+/// name. "keepAmmo" keeps the weapon's round and NPC ammo list (darts, missiles, charge packs: a round the replacement's
+/// mod does not know); a template part that sets the round is fitted as a copy without that. The weapon's object effect
+/// stays when neither the replacement nor its template parts bring one. Flying BRICKS rows that address the replacement by ID ([[weapon]], [[damage]], [[default]]) are written again
 /// for the copy, in a patch file named after the copy's plugin next to --out; where Flying BRICKS ships a file of that
-/// name, a [[weapon]] row's exact ammunition is set on the copy instead.
+/// name, a [[weapon]] row's exact ammunition is set on the copy instead; a file of that name in one of the other --patches
+/// folders is carried into the written one, which hides it.
 /// Placed objects get their winning worldspace and cell copied first, so the patch changes nothing else about them.
 /// </summary>
 public static class WeaponSwap
 {
     private static readonly HashSet<ModKey> F34 = [ModKey.FromFileName("Fallout34.esm"), ModKey.FromFileName("FalloutNV34.esm")];
 
-    private sealed record Entry(string From, string To, string Scope, string? Note, List<string>? Parts, bool KeepName);
+    private sealed record Entry(string From, string To, string Scope, string? Note, List<string>? Parts, bool KeepName, bool KeepAmmo);
 
     private static readonly HashSet<string> IdRows = ["[[weapon]]", "[[damage]]", "[[default]]"];
 
@@ -67,6 +70,22 @@ public static class WeaponSwap
         return rows;
     }
 
+    /// <summary>A patch file's rows without those that address one of the weapons by ID.</summary>
+    private static string CarriedRows(string file, IReadOnlySet<uint> weapons)
+    {
+        var kept = new StringBuilder();
+        foreach (var block in System.Text.RegularExpressions.Regex.Split(File.ReadAllText(file).Replace("\r\n", "\n"), @"(?m)^(?=\[\[)"))
+        {
+            var header = block.Split('\n')[0].Trim();
+            var id = System.Text.RegularExpressions.Regex.Match(block, "(?m)^id\\s*=\\s*\"([0-9A-Fa-f]+)\"");
+            if (!(IdRows.Contains(header) && id.Success && weapons.Contains(Convert.ToUInt32(id.Groups[1].Value, 16) & 0xFFFFFF)))
+                kept.Append(block.TrimEnd('\n')).Append("\n\n");
+        }
+        return kept.ToString();
+    }
+
+    private static readonly FormKey LegendaryPoint = FormKey.Factory("1E32C8:Fallout4.esm");
+
     private const int MaxMasters = 250; // the engine's limit is 254; the margin covers masters links of copied records add
 
     /// <summary>Plugins a placed copy needs as masters: the plugins defining the reference, its winning cell and
@@ -92,8 +111,9 @@ public static class WeaponSwap
         return keys;
     }
 
-    public static int Run(Mo2Profile mo2, string mapPath, string patchesDir, string outPath, string reportPath)
+    public static int Run(Mo2Profile mo2, string mapPath, IReadOnlyList<string> patchesDirs, string outPath, string reportPath)
     {
+        var patchesDir = patchesDirs[0];
         var outName = Path.GetFileName(outPath);
         var stem = Path.GetFileNameWithoutExtension(outName);
         // its own earlier outputs are no input: their copies already hold the replacements
@@ -215,6 +235,30 @@ public static class WeaponSwap
             var rowsFor = new Dictionary<string, StringBuilder>(StringComparer.OrdinalIgnoreCase);
             FormKey AttachPoint(FormKey part) =>
                 cache.TryResolve<IAObjectModificationGetter>(part, out var o) ? o.AttachPoint.FormKey : FormKey.Null;
+            // the attach points a part offers, a collection's parts included
+            void OfferedSlots(FormKey part, HashSet<FormKey> slots)
+            {
+                if (!cache.TryResolve<IAObjectModificationGetter>(part, out var o))
+                    return;
+                slots.UnionWith((o.AttachParentSlots ?? []).Select(s => s.FormKey));
+                foreach (var inner in o.Includes)
+                    OfferedSlots(inner.Mod.FormKey, slots);
+            }
+            // an object mod that sets the weapon's round, copied without that (one copy each); null for any other part
+            var roundless = new Dictionary<FormKey, FormKey>();
+            FormKey? WithoutRound(FormKey part)
+            {
+                if (roundless.TryGetValue(part, out var made))
+                    return made;
+                if (!cache.TryResolve<IWeaponModificationGetter>(part, out var omod)
+                    || !omod.Properties.OfType<IObjectModFormLinkIntPropertyGetter<Weapon.Property>>().Any(p => p.Property == Weapon.Property.Ammo))
+                    return null;
+                var copy = (WeaponModification)omod.Duplicate(patch.GetNextFormKey());
+                copy.EditorID = $"ITC_{omod.EditorID}_KeepRound";
+                copy.Properties.RemoveWhere(p => p is ObjectModFormLinkIntProperty<Weapon.Property> { Property: Weapon.Property.Ammo });
+                patch.ObjectModifications.Add(copy);
+                return roundless[part] = copy.FormKey;
+            }
             foreach (var e in entries.Where(e => e.Scope == "replace"))
             {
                 var from = FormKey.Factory(e.From);
@@ -241,12 +285,57 @@ public static class WeaponSwap
                     }
                     byPoint[ap] = part;
                 }
+                // a legendary effect's attach point is the weapon's own; a gun without templates gets one for its parts
+                if (byPoint.ContainsKey(LegendaryPoint) && copy.AttachParentSlots?.Any(s => s.FormKey == LegendaryPoint) != true)
+                    (copy.AttachParentSlots ??= []).Add(LegendaryPoint.ToLink<IKeywordGetter>());
+                if (copy.ObjectTemplates is not { Count: > 0 } && byPoint.Count > 0)
+                {
+                    var made = new ObjectTemplate<Weapon.Property> { Default = true, AddonIndex = -1 };
+                    foreach (var part in byPoint.Values)
+                        made.Includes.Add(new ObjectTemplateInclude { Mod = part.ToLink<IAObjectModificationGetter>(), Optional = false, DontUseAll = true });
+                    copy.ObjectTemplates = [made];
+                }
                 // an empty template spawns the bare gun: a part alone there has nothing to mount on
                 foreach (var template in (copy.ObjectTemplates ?? []).Where(t => t.Includes.Count > 0))
                     WeaponVariants.FitParts(template, byPoint, AttachPoint);
+                // a part mounts only on an attach point the gun or one of its fitted parts offers
+                foreach (var template in (copy.ObjectTemplates ?? []).Where(t => t.Includes.Count > 0))
+                {
+                    var slots = (copy.AttachParentSlots ?? []).Select(s => s.FormKey).ToHashSet();
+                    foreach (var include in template.Includes)
+                        OfferedSlots(include.Mod.FormKey, slots);
+                    foreach (var (ap, part) in byPoint.Where(p => !slots.Contains(p.Key)))
+                        report.Add($"UNFIT  {e.Note ?? e.From}: {part} needs attach point {(cache.TryResolve<IKeywordGetter>(ap, out var k) ? k.EditorID : ap.ToString())}, which {with.EditorID}'s template {template.Name?.String} does not offer");
+                }
+                if (e.KeepAmmo)
+                {
+                    // one fusion core is hundreds of shots: a gun that gives it up takes the original capacity too
+                    if (cache.TryResolve<IAmmunitionGetter>(copy.Ammo.FormKey, out var core) && core.Health > 0)
+                        copy.Capacity = old.Capacity;
+                    copy.Ammo.SetTo(old.Ammo.FormKeyNullable);
+                    copy.NpcAddAmmoList.SetTo(old.NpcAddAmmoList.FormKeyNullable);
+                    if (copy.ExtraData is { ProjectileOverride.IsNull: true } shot && old.ExtraData is { } was)
+                        shot.ProjectileOverride.SetTo(was.ProjectileOverride.FormKey);
+                    foreach (var include in (copy.ObjectTemplates ?? []).SelectMany(t => t.Includes))
+                        if (WithoutRound(include.Mod.FormKey) is { } part)
+                            include.Mod.SetTo(part);
+                }
 
-                // the replacement's Flying BRICKS rows, again for the copy's ID
-                var rows = fbRows.GetValueOrDefault((to.ModKey.Name.ToLowerInvariant(), to.ID)) ?? [];
+                // a weapon's own effect (a charged blade, the arc welder's shock) stays when the replacement brings none
+                var effect = "";
+                if (copy.ObjectEffect.IsNull && !old.ObjectEffect.IsNull
+                    && !(copy.ObjectTemplates ?? []).SelectMany(t => t.Includes).Any(i => cache.TryResolve<IWeaponModificationGetter>(i.Mod.FormKey, out var o)
+                        && o.Properties.Any(p => p.Property == Weapon.Property.Enchantments)))
+                {
+                    copy.ObjectEffect.SetTo(old.ObjectEffect.FormKey);
+                    copy.EnchantmentAmount = old.EnchantmentAmount;
+                    effect = cache.TryResolve<IMajorRecordGetter>(old.ObjectEffect.FormKey, out var ench) ? ench.EditorID ?? "" : old.ObjectEffect.FormKey.ToString();
+                }
+
+                // the replacement's Flying BRICKS rows, again for the copy's ID; one that keeps its round takes none of
+                // the replacement's caliber
+                var rows = (fbRows.GetValueOrDefault((to.ModKey.Name.ToLowerInvariant(), to.ID)) ?? [])
+                    .Where(r => !e.KeepAmmo || r.Header != "[[weapon]]").ToList();
                 var shipped = File.Exists(Path.Combine(patchesDir, from.ModKey.FileName + ".toml"));
                 foreach (var (header, lines) in rows)
                 {
@@ -265,7 +354,9 @@ public static class WeaponSwap
                     }
                 }
                 patch.Weapons.Set(copy);
+                string Round(FormKey k) => cache.TryResolve<IAmmunitionGetter>(k, out var a) ? a.EditorID ?? k.ToString() : "none";
                 report.Add($"REPLACE {from} {old.EditorID} is now {to} {with.EditorID}" + (e.KeepName ? $" named {old.Name?.String}" : "")
+                           + $"; round {Round(old.Ammo.FormKey)}" + (copy.Ammo.FormKey == old.Ammo.FormKey ? "" : $" -> {Round(copy.Ammo.FormKey)}") + (effect.Length > 0 ? $"; keeps its effect {effect}" : "")
                            + (byPoint.Count > 0 ? " with " + string.Join(", ", byPoint.Values.Select(p => cache.TryResolve<IMajorRecordGetter>(p, out var r) ? r.EditorID : p.ToString())) : "")
                            + (rows.Count > 0 ? $"; {rows.Count} Flying BRICKS rows" : ""));
                 Count("weapons replaced");
@@ -300,10 +391,17 @@ public static class WeaponSwap
                 Directory.Delete(fb, true);
             foreach (var (plugin, sb) in rowsFor)
             {
+                // this file hides one of the same name in the --patches add-on folders, so it carries that one's rows,
+                // except the replaced weapons' own
+                var replaced = entries.Where(e => e.Scope == "replace").Select(e => FormKey.Factory(e.From))
+                    .Where(k => k.ModKey.FileName.String.Equals(plugin, StringComparison.OrdinalIgnoreCase)).Select(k => k.ID).ToHashSet();
+                var addOn = patchesDirs.Skip(1).Select(d => Path.Combine(d, plugin + ".toml")).FirstOrDefault(File.Exists);
+                var carried = addOn == null ? "" : CarriedRows(addOn, replaced);
                 Directory.CreateDirectory(fb);
                 File.WriteAllText(Path.Combine(fb, plugin + ".toml"),
-                    $"# Flying BRICKS patch for {plugin}, written by plugin_tools swap-weapons: its weapons replaced by modded guns keep those guns' rows.\n" + sb);
-                written.Add($"Flying BRICKS {plugin}.toml");
+                    $"# Flying BRICKS patch for {plugin}, written by plugin_tools swap-weapons: its weapons replaced by modded guns keep those guns' rows.\n"
+                    + carried + sb);
+                written.Add($"Flying BRICKS {plugin}.toml" + (addOn == null ? "" : $" (with {System.Text.RegularExpressions.Regex.Count(carried, @"^\[\[", System.Text.RegularExpressions.RegexOptions.Multiline)} rows of {addOn})"));
             }
             Console.WriteLine($"written {string.Join(", ", written)}: {summary}; report {reportPath}");
             return 0;

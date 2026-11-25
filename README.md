@@ -174,6 +174,14 @@ An armor that puts a second item on the player, the way a start puts its clothes
 
 An armor addon cannot do this job: the game draws an armor's addon only on a slot the armor itself claims, and only one addon per slot, so a second model on the Pip-Boy's slot replaces the Pip-Boy's own.
 
+### mutant-anims
+
+```powershell
+plugin_tools mutant-anims --mo2 <instance folder> [--profile <name>] --swap <weapon swap plugin> --out <file.esp> --report <file.txt>
+```
+
+Super mutants animate a gun only when a block of their race's subgraph data has target keywords that are all on it; anything else leaves them in the unarmed stance. Weapon mods give their guns a keyword of their own with blocks for humans only. Every gun the NPCs of the super mutant races can be given (inventories, leveled lists, templates) that no block covers, in any of its object templates, gets the blocks of an existing group aimed at its own keyword, in one additive race (`SADD` = `SuperMutantRace`): the group of the weapon `--swap` replaced, else the one for its kind (missile launcher, minigun or gatling laser, pistol, shotgun, laser, plasma, bolt or lever action, any other as the assault rifle). Humans and the player are not affected, and a keyword that a covered gun also carries is never used. Load it anywhere after the plugins that define the keywords. The report lists each keyword, its group and its guns.
+
 ### npc-faces
 
 ```text
@@ -230,7 +238,7 @@ The cells and worldspaces holding the records are copied from their winning vers
 ### swap-weapons
 
 ```text
-plugin_tools swap-weapons --mo2 <instance folder> [--profile <name>] --map <map.json> --patches <Flying BRICKS Patches folder> --out <file.esp> --report <file.txt>
+plugin_tools swap-weapons --mo2 <instance folder> [--profile <name>] --map <map.json> --patches <Flying BRICKS Patches folder>[,<add-on folder>...] --out <file.esp> --report <file.txt>
 ```
 
 Puts modded weapons in place of others wherever the load order hands them out: the winning leveled item lists, NPC inventories, outfits, containers and placed objects that reference a mapped weapon are overridden with the replacement. Map entries:
@@ -239,7 +247,7 @@ Puts modded weapons in place of others wherever the load order hands them out: t
 [{"from": "103F4A:Fallout34.esm", "to": "00081C:F4NV-N99.esp", "scope": "replace", "parts": ["000842:F4NV-N99.esp"], "keepName": false}]
 ```
 
-`scope` is `all` (every record), `f34` (only records `Fallout34.esm` or `FalloutNV34.esm` define) or `replace`: the `from` weapon record itself becomes a copy of the replacement's winning version, keeping its form ID and editor ID, so everything that hands it out, scripts included (a quest's `AddItem`, a start gift), gives the replacement, and its references stay as they are. A replacement's `parts` (the replacement gun's own object mods) are fitted to every object template on their attach points, so a silenced or scoped variant stays one; `keepName` keeps the original name for a unique. Flying BRICKS rows that address the replacement gun by ID (`[[weapon]]`, `[[damage]]`, `[[default]]`, read from `--patches`) are written again for the copy, in a patch file named after the copy's plugin under `F4SE\Plugins\Flying_BRICKS\Patches` next to `--out`; when Flying BRICKS ships a file of that name, a `[[weapon]]` row's exact ammunition is set on the copy and other rows are reported. An entry whose replacement plugin is not active is skipped and reported. Placed objects get their winning worldspace and cell copied first and go into `_Placed1`, `_Placed2`... plugins next to `--out`, a new one whenever the next copy would pass the master limit. Load them all after every plugin that edits those records. The report lists each swap with its reference count, and swaps nothing references.
+`scope` is `all` (every record), `f34` (only records `Fallout34.esm` or `FalloutNV34.esm` define) or `replace`: the `from` weapon record itself becomes a copy of the replacement's winning version, keeping its form ID and editor ID, so everything that hands it out, scripts included (a quest's `AddItem`, a start gift), gives the replacement, and its references stay as they are. A replacement's `parts` (the replacement gun's own object mods) are fitted to every object template on their attach points, so a silenced or scoped variant stays one; `keepName` keeps the original name for a unique; `keepAmmo` keeps the original round and NPC ammo list, and a template part that sets the round is fitted as a copy without that. The original's projectile comes along when the replacement sets none of its own, and its capacity when the replacement ran on a fusion core. A legendary part gets its attach point on the weapon, and a gun without object templates gets one for its parts. The original's object effect stays when neither the replacement nor its template parts bring one. A part no template offers an attach point for is reported as `UNFIT`. Flying BRICKS rows that address the replacement gun by ID (`[[weapon]]`, `[[damage]]`, `[[default]]`, read from `--patches`) are written again for the copy, in a patch file named after the copy's plugin under `F4SE\Plugins\Flying_BRICKS\Patches` next to `--out`; when Flying BRICKS ships a file of that name, a `[[weapon]]` row's exact ammunition is set on the copy and other rows are reported. A file of that name in one of the other `--patches` folders would be hidden by the written one, so its rows are carried into it, except those of the replaced weapons. An entry whose replacement plugin is not active is skipped and reported. Placed objects get their winning worldspace and cell copied first and go into `_Placed1`, `_Placed2`... plugins next to `--out`, a new one whenever the next copy would pass the master limit. Load them all after every plugin that edits those records. The report lists each swap with its reference count, and swaps nothing references.
 
 ### dump-weapons
 

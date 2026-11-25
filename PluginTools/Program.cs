@@ -62,10 +62,10 @@ const string Usage = """
         are disabled, records it overrides and wins get the latest other version. Gives an area to one of
         two mods that both rework it. Place the patch after both.
 
-    plugin_tools swap-weapons --mo2 <instance folder> [--profile <name>] --map <map.json> --patches <Flying BRICKS Patches folder> --out <file.esp> --report <file.txt>
+    plugin_tools swap-weapons --mo2 <instance folder> [--profile <name>] --map <map.json> --patches <Flying BRICKS Patches folder>[,<add-on folder>...] --out <file.esp> --report <file.txt>
         Puts modded weapons in place of others in the winning leveled item lists, NPC inventories, outfits,
         containers and placed objects. Map entries: {"from", "to", "scope": "all" | "f34" | "replace", "parts",
-        "keepName"}; "replace" turns the record itself into the replacement with those parts. Place the patch
+        "keepName", "keepAmmo"}; "replace" turns the record itself into the replacement with those parts. Place the patch
         after every plugin that edits those records.
 
     plugin_tools vendor-mods --mo2 <instance folder> [--profile <name>] --out <file.esp> --report <file.txt>
@@ -80,6 +80,10 @@ const string Usage = """
     plugin_tools npc-ammo --mo2 <instance folder> [--profile <name>] --patches <Flying BRICKS Patches folder> --out <file.esp> --report <file.txt>
         Every playable gun whose NPC ammo list cannot give its round gets one that can; guns with a Flying BRICKS
         [[weapon]] row are left to Flying BRICKS.
+
+    plugin_tools mutant-anims --mo2 <instance folder> [--profile <name>] --swap <weapon swap plugin> --out <file.esp> --report <file.txt>
+        Every gun super mutants can be given but have no animations for gets a block in an additive super mutant race:
+        the animations of the weapon the swap plugin replaced, else those for its kind of gun.
 
     plugin_tools npc-faces --mo2 <instance folder> [--profile <name>] --after <plugin> --faces <plugin,plugin,...> [--outfits <plugin,...>] --out <file.esp> --report <file.txt>
         Every NPC a face plugin overrides keeps its last version from a plugin that is not a face plugin, with the
@@ -171,7 +175,7 @@ switch (args[0])
     case "faction-gear" when Option("--mo2") != null && Option("--before") != null && Option("--factions") != null && Option("--weapon-rules") != null && Option("--out") != null && Option("--report") != null:
         return FactionFilter.Run(LoadMo2()!, Option("--before")!, Option("--factions")!, Option("--weapon-rules")!, Option("--out")!, Option("--report")!);
     case "swap-weapons" when Option("--mo2") != null && Option("--map") != null && Option("--patches") != null && Option("--out") != null && Option("--report") != null:
-        return WeaponSwap.Run(LoadMo2()!, Option("--map")!, Option("--patches")!, Option("--out")!, Option("--report")!);
+        return WeaponSwap.Run(LoadMo2()!, Option("--map")!, Option("--patches")!.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries), Option("--out")!, Option("--report")!);
     case "vendor-mods" when Option("--mo2") != null && Option("--out") != null && Option("--report") != null:
         return VendorMods.Run(LoadMo2()!, Option("--out")!, Option("--report")!);
     case "npc-gear" when Option("--mo2") != null && Option("--out") != null:
@@ -180,6 +184,8 @@ switch (args[0])
         return WeaponVariants.Run(LoadMo2()!, Option("--spec")!, Option("--out")!);
     case "npc-ammo" when Option("--mo2") != null && Option("--patches") != null && Option("--out") != null && Option("--report") != null:
         return NpcAmmo.Run(LoadMo2()!, Option("--patches")!, Option("--out")!, Option("--report")!);
+    case "mutant-anims" when Option("--mo2") != null && Option("--swap") != null && Option("--out") != null && Option("--report") != null:
+        return MutantAnims.Run(LoadMo2()!, Option("--swap")!, Option("--out")!, Option("--report")!);
     case "npc-faces" when Option("--mo2") != null && Option("--after") != null && Option("--faces") != null && Option("--out") != null && Option("--report") != null:
         return NpcFaces.Run(LoadMo2()!, Option("--after")!, Option("--faces")!.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries),
             (Option("--outfits") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries),
