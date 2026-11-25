@@ -22,7 +22,7 @@ public sealed class Mo2Profile
     public required IReadOnlyList<string> SearchDirsByPriority { get; init; }
     public required IReadOnlyList<string> LoadOrder { get; init; }
 
-    public static Mo2Profile Load(string root, string? profileName)
+    public static Mo2Profile Load(string root, string? profileName, IReadOnlyCollection<string>? ignore = null)
     {
         var ini = ReadIni(Path.Combine(root, "ModOrganizer.ini"));
         string Get(string key) => ini.TryGetValue(key, out var v) ? v : "";
@@ -49,7 +49,7 @@ public sealed class Mo2Profile
             .Where(l => l.StartsWith('*')).Select(l => l[1..].Trim()).ToList();
         var order = ImplicitMasters
             .Where(m => File.Exists(Path.Combine(gameData, m)) && !active.Contains(m, StringComparer.OrdinalIgnoreCase))
-            .Concat(active).ToList();
+            .Concat(active).Where(p => ignore?.Contains(p, StringComparer.OrdinalIgnoreCase) != true).ToList();
         return new Mo2Profile { Root = root, ProfileDir = profileDir, GameData = gameData, SearchDirsByPriority = dirs, LoadOrder = order };
     }
 

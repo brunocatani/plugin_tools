@@ -127,7 +127,10 @@ string? Option(string name)
     return i >= 0 && i + 1 < args.Length ? args[i + 1] : null;
 }
 
-Mo2Profile? LoadMo2() => Option("--mo2") is { } root ? Mo2Profile.Load(root, Option("--profile")) : null;
+// --ignore <plugin,plugin,...>: active plugins a command does not read
+Mo2Profile? LoadMo2() => Option("--mo2") is { } root
+    ? Mo2Profile.Load(root, Option("--profile"), Option("--ignore")?.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+    : null;
 
 // every --profile value, or the selected profile when none is given; empty without --mo2
 List<Mo2Profile> LoadMo2Profiles()
