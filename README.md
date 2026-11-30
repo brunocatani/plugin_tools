@@ -2,6 +2,8 @@
 
 Command-line tools for Fallout 4 and Fallout 4 VR plugins, built on [Mutagen](https://github.com/Mutagen-Modding/Mutagen). No xEdit needed.
 
+**A personal tool.** The author will not release it on Nexus Mods, so do not expect it there: what is in this repository is all that is provided, with no packaged release and no support, and you use it at your own risk.
+
 ## Commands
 
 ### compact
@@ -266,3 +268,12 @@ dotnet build PluginTools/PluginTools.csproj -c Release
 ```
 
 `nuget.config` restores packages into `.nuget/` inside the repository.
+
+## Credits
+
+- **Noggog** and the Mutagen contributors for [Mutagen](https://github.com/Mutagen-Modding/Mutagen), the library every command reads and writes plugins with.
+- **DoubleYou** for DISASTER, the xEdit script the `disaster` command ports.
+
+## License
+
+[Personal Mod License](LICENSE). You may reuse its code in your own mods and tools; you may not release it or bundle it into your own mod, mod list or pack without the author's explicit permission.
